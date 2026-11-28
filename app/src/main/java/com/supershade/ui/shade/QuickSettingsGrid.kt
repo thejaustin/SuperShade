@@ -162,7 +162,7 @@ fun QuickSettingsGrid(
                 .fillMaxWidth()
                 .animateContentSize(
                     animationSpec = spring<IntSize>(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMediumLow,
                     )
                 )

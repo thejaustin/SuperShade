@@ -12,6 +12,8 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.focus.focusRequester
+import com.supershade.plus.genieReveal
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -157,6 +159,25 @@ class HeadsUpOverlay(
     private var currentView: ComposeView? = null
     private var currentLifecycleOwner: HeadsUpLifecycleOwner? = null
     private var currentDismissToken: Any? = null
+    /** Plus: the media pop-up was pinned, so it stays up (through song changes) until let go or swiped away. */
+    private var mediaPinned: Boolean
+        get() = com.supershade.plus.PopupPin.value
+        set(v) { com.supershade.plus.PopupPin.value = v }
+
+    /** Plus: shows the media pop-up pinned (from the shade's live activity), or lets it go. */
+    fun pinMedia(media: MediaState, onPlayPause: () -> Unit, onSkipNext: () -> Unit, onSkipPrevious: () -> Unit) {
+        mediaPinned = true
+        showMedia(media, onPlayPause, onSkipNext, onSkipPrevious)
+    }
+
+    /** Plus: the media pop-up last shown, and whether the pop-up up now is it (not a notification). */
+    private var lastMedia: (() -> Unit)? = null
+    private var showingMedia = false
+
+    fun unpinMedia() {
+        mediaPinned = false
+        handler.post { dismissCurrent() }
+    }
 
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
@@ -239,7 +260,9 @@ class HeadsUpOverlay(
                                 notification = notification,
                                 isAmoled = isAmoled,
                                 onTap = {
-                                    try { notification.contentIntent?.send() } catch (_: Exception) {}
+                                    if (com.supershade.plus.PendingLaunch.send(context, notification.contentIntent, fallbackPackage = notification.packageName)) {
+                                        notificationRepo?.autoCancelAfterLaunch(notification.key)
+                                    }
                                     handler.post { dismissCurrent() }
                                 },
                                 onHide = {
@@ -257,6 +280,7 @@ class HeadsUpOverlay(
                                     currentDismissToken = null
                                     handler.removeCallbacksAndMessages(null)
                                 },
+                                onTyping = ::setTyping,
                             )
                         }
                     }
@@ -264,6 +288,10 @@ class HeadsUpOverlay(
             }
             currentView = view
             try {
+                // Plus: the blur behind is a setting (off by default); it blurred the whole screen.
+                com.supershade.plus.PlusSettings.applyPopupBlur(
+                    context, params, (22 * context.resources.displayMetrics.density).toInt().coerceIn(50, 90),
+                )
                 wm.addView(view, params)
             } catch (_: Exception) {
                 owner.destroy()
@@ -290,8 +318,11 @@ class HeadsUpOverlay(
         onSkipPrevious: () -> Unit,
         autoDismissMs: Long = 6_000L,
     ) {
+        // Plus: remembered so a pinned pop-up comes back after a notification's.
+        lastMedia = { showMedia(media, onPlayPause, onSkipNext, onSkipPrevious, autoDismissMs) }
         handler.post {
             dismissCurrent()
+            showingMedia = true
             val owner = HeadsUpLifecycleOwner()
             currentLifecycleOwner = owner
 
@@ -340,26 +371,57 @@ class HeadsUpOverlay(
                         LocalSuperHaptics provides superHaptics,
                     ) {
                         themeWrapper {
-                            AmbientMediaCard(
-                                media = media,
-                                isAmoled = isAmoled,
+                            val hide: () -> Unit = {
+                                mediaPinned = false
+                                handler.post { dismissCurrent() }
+                            }
+                            val pauseAutoDismiss: () -> Unit = {
+                                currentDismissToken = null
+                                handler.removeCallbacksAndMessages(null)
+                            }
+                            // Plus: Spicy Lyrics' live activity (Canvas, animated cover, lyrics) when it's sending this song.
+                            com.supershade.plus.SpicyPopupOr(
+                                title = media.title,
+                                artist = media.artist,
+                                albumArt = media.albumArt,
                                 onPlayPause = onPlayPause,
                                 onSkipNext = onSkipNext,
                                 onSkipPrevious = onSkipPrevious,
-                                onHide = {
-                                    handler.post { dismissCurrent() }
+                                onHide = hide,
+                                onTouch = pauseAutoDismiss,
+                                pinned = mediaPinned,
+                                onPin = { pin ->
+                                    mediaPinned = pin
+                                    if (pin) {
+                                        pauseAutoDismiss()
+                                    } else {
+                                        // Let go: it leaves a few seconds later, as an unpinned one does.
+                                        val letGo = Any()
+                                        currentDismissToken = letGo
+                                        handler.postDelayed({ if (currentDismissToken === letGo) dismissCurrent() }, 3_000L)
+                                    }
                                 },
-                                onPauseAutoDismiss = {
-                                    currentDismissToken = null
-                                    handler.removeCallbacksAndMessages(null)
-                                },
-                            )
+                            ) {
+                                AmbientMediaCard(
+                                    media = media,
+                                    isAmoled = isAmoled,
+                                    onPlayPause = onPlayPause,
+                                    onSkipNext = onSkipNext,
+                                    onSkipPrevious = onSkipPrevious,
+                                    onHide = hide,
+                                    onPauseAutoDismiss = pauseAutoDismiss,
+                                )
+                            }
                         }
                     }
                 }
             }
             currentView = view
             try {
+                // Plus: the blur behind is a setting (off by default); it blurred the whole screen.
+                com.supershade.plus.PlusSettings.applyPopupBlur(
+                    context, params, (22 * context.resources.displayMetrics.density).toInt().coerceIn(50, 90),
+                )
                 wm.addView(view, params)
             } catch (_: Exception) {
                 owner.destroy()
@@ -370,9 +432,11 @@ class HeadsUpOverlay(
 
             val token = Any()
             currentDismissToken = token
-            handler.postDelayed({
-                if (currentDismissToken === token) dismissCurrent()
-            }, autoDismissMs)
+            if (!mediaPinned) {
+                handler.postDelayed({
+                    if (currentDismissToken === token) dismissCurrent()
+                }, autoDismissMs)
+            }
         }
     }
 
@@ -381,7 +445,36 @@ class HeadsUpOverlay(
         dismissCurrent()
     }
 
+    /**
+     * Plus: the pop-up's window can't take the keyboard (it never takes focus, so it doesn't steal
+     * it from the app underneath); while a reply is being typed it takes focus, and gives it back
+     * once the pop-up goes.
+     */
+    private fun setTyping(on: Boolean) {
+        handler.post {
+            val view = currentView ?: return@post
+            params.flags = if (on) {
+                params.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv()
+            } else {
+                params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            }
+            params.softInputMode = if (on) {
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
+            } else {
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+            }
+            runCatching { wm.updateViewLayout(view, params) }
+        }
+    }
+
     private fun dismissCurrent() {
+        // Plus: the next pop-up starts unable to take focus again.
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        params.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED
+        // Plus: a notification pop-up going while the media pop-up is pinned brings the pinned one back.
+        val bringBack = mediaPinned && !showingMedia && currentView != null
+        showingMedia = false
+        if (bringBack) lastMedia?.let { reshow -> handler.postDelayed({ if (mediaPinned && currentView == null) reshow() }, 300L) }
         currentView?.let { view ->
             try {
                 wm.removeView(view)
@@ -405,6 +498,7 @@ class HeadsUpOverlay(
         onDismiss: () -> Unit,
         onSnooze: (Long) -> Unit,
         onPauseAutoDismiss: () -> Unit,
+        onTyping: (Boolean) -> Unit = {},
     ) {
         val ctx = LocalContext.current
         val haptic = LocalHapticFeedback.current
@@ -458,9 +552,11 @@ class HeadsUpOverlay(
         val hideThresholdPx = ctx.resources.displayMetrics.density * 36f
         val dismissThresholdPx = ctx.resources.displayMetrics.density * 110f
 
+        // Plus: out from behind the camera, as a window comes out of the macOS Dock.
         AnimatedVisibility(
             visible = visible,
-            enter = slideInVertically(tween(260)) { -it } + fadeIn(tween(200)),
+            modifier = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) Modifier.genieReveal() else Modifier,
+            enter = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(260)) { -it } + fadeIn(tween(200)),
         ) {
             val cardShape = when (theme) {
                 is ShadeTheme.Cyberpunk -> ChamferedCornerShape(12.dp)
@@ -827,7 +923,7 @@ class HeadsUpOverlay(
                                             if (action.replyInput != null) {
                                                 replyingAction = action
                                             } else {
-                                                try { action.pendingIntent?.send() } catch (_: Exception) {}
+                                                com.supershade.plus.PendingLaunch.send(ctx, action.pendingIntent)
                                                 onHide()
                                             }
                                         },
@@ -859,6 +955,28 @@ class HeadsUpOverlay(
                         // Inline quick reply field
                         if (replyingAction != null) {
                             val action = replyingAction!!
+                            // Plus: the window takes focus so the keyboard comes up, on the field.
+                            val replyFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                            val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                            LaunchedEffect(action) {
+                                onTyping(true)
+                                kotlinx.coroutines.delay(120)
+                                runCatching { replyFocus.requestFocus() }
+                                keyboard?.show()
+                            }
+                            val sendReply: () -> Unit = sendReply@{
+                                val ri = action.replyInput ?: return@sendReply
+                                if (replyText.isBlank()) return@sendReply
+                                haptics.tileToggleOn()
+                                val intent = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                                RemoteInput.addResultsToIntent(
+                                    arrayOf(ri), intent,
+                                    Bundle().apply { putCharSequence(ri.resultKey, replyText) }
+                                )
+                                com.supershade.plus.PendingLaunch.send(ctx, action.pendingIntent, intent)
+                                keyboard?.hide()
+                                onHide()
+                            }
                             val replyShape = when (theme) {
                                 is ShadeTheme.Cyberpunk -> ChamferedCornerShape(6.dp)
                                 is ShadeTheme.Nothing -> RoundedCornerShape(8.dp)
@@ -887,22 +1005,14 @@ class HeadsUpOverlay(
                                             ),
                                         )
                                     },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).focusRequester(replyFocus),
                                     singleLine = true,
                                     shape = replyShape,
+                                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { sendReply() }),
                                 )
                                 IconButton(
-                                    onClick = {
-                                        haptics.tileToggleOn()
-                                        val ri = action.replyInput ?: return@IconButton
-                                        val intent = Intent().addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-                                        RemoteInput.addResultsToIntent(
-                                            arrayOf(ri), intent,
-                                            Bundle().apply { putCharSequence(ri.resultKey, replyText) }
-                                        )
-                                        try { action.pendingIntent?.send(ctx, 0, intent) } catch (_: Exception) {}
-                                        onHide()
-                                    },
+                                    onClick = { sendReply() },
                                     enabled = replyText.isNotBlank(),
                                 ) {
                                     Icon(
@@ -945,9 +1055,11 @@ class HeadsUpOverlay(
         val offsetY = remember { Animatable(0f) }
         val hideThresholdPx = ctx.resources.displayMetrics.density * 36f
 
+        // Plus: out from behind the camera, as a window comes out of the macOS Dock.
         AnimatedVisibility(
             visible = visible,
-            enter = slideInVertically(tween(260)) { -it } + fadeIn(tween(200)),
+            modifier = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) Modifier.genieReveal() else Modifier,
+            enter = if (com.supershade.plus.PlusSettings.popupAnimation(ctx)) androidx.compose.animation.EnterTransition.None else slideInVertically(tween(260)) { -it } + fadeIn(tween(200)),
         ) {
             val cardShape = when (theme) {
                 is ShadeTheme.Cyberpunk -> ChamferedCornerShape(12.dp)

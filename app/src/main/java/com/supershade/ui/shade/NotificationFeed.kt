@@ -835,12 +835,14 @@ fun NotificationFeed(
                 }
                 items(
                     items = section.groups,
-                    key = { "${it.packageName}::${it.groupKey.orEmpty()}::${section.type.name}" },
+                    // Plus: no section in the key, so a group that moves between sections (read, pinned,
+                    // a conversation) glides there instead of vanishing and coming back.
+                    key = { "${it.packageName}::${it.groupKey.orEmpty()}" },
                 ) { group ->
                     if (group.isStacked) {
                         GroupedNotificationCard(
                             group = group,
-                            onDismissGroup = { group.notifications.forEach { onDismiss(it.key) } },
+                            onDismissGroup = { group.notifications.filter { it.isClearable }.forEach { onDismiss(it.key) } },
                             onDismiss = onDismiss,
                             onNotificationClick = onNotificationClick,
                             onSnooze = onSnooze,
@@ -937,8 +939,9 @@ fun TogetherNotificationFeed(
             modifier = modifier
                 .fillMaxWidth()
                 .animateContentSize(
+                    // Plus: no bounce, so the list doesn't wobble when a notification goes.
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioLowBouncy,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
                         stiffness = Spring.StiffnessMediumLow,
                     )
                 ),
@@ -1036,10 +1039,13 @@ fun TogetherNotificationFeed(
                     FeedSectionHeader(section = section, theme = shadeTheme)
                 }
                 section.groups.forEach { group ->
+                    // Plus: keyed to the group, so a card's swipe and expanded state stay with its
+                    // own notification when the ones above it come and go.
+                    androidx.compose.runtime.key(group.packageName, group.groupKey) {
                     if (group.isStacked) {
                         GroupedNotificationCard(
                             group = group,
-                            onDismissGroup = { group.notifications.forEach { onDismiss(it.key) } },
+                            onDismissGroup = { group.notifications.filter { it.isClearable }.forEach { onDismiss(it.key) } },
                             onDismiss = onDismiss,
                             onNotificationClick = onNotificationClick,
                             onSnooze = onSnooze,
@@ -1062,6 +1068,7 @@ fun TogetherNotificationFeed(
                             compact = compact,
                             onReply = onReply,
                         )
+                    }
                     }
                 }
             }

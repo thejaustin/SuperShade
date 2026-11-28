@@ -13,13 +13,20 @@ class UpdateChecker {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    private companion object {
-        const val RELEASES_API =
-            "https://api.github.com/repos/thejaustin/SuperShade/releases/latest"
-    }
-
     suspend fun check(currentVersion: String): UpdateInfo? = withContext(Dispatchers.IO) {
-        val conn = (URL(RELEASES_API).openConnection() as HttpURLConnection).apply {
+        // Plus: this fork's releases live in its own repository (ForkInfo.UPDATE_REPO). With none
+        // set there is nothing to offer: never another project's APK, signed with another key.
+        val repo = com.supershade.plus.ForkInfo.UPDATE_REPO
+        if (repo.isBlank()) {
+            return@withContext UpdateInfo(
+                latestVersion = currentVersion,
+                currentVersion = currentVersion,
+                releaseNotes = "",
+                apkDownloadUrl = null,
+                releasePageUrl = "",
+            )
+        }
+        val conn = (URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection).apply {
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             setRequestProperty("User-Agent", "SuperShade/$currentVersion")

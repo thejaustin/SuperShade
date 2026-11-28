@@ -7,6 +7,15 @@ Kotlin + Jetpack Compose + Koin + Shizuku. Project at `~/projects/SuperShade/`.
 
 ---
 
+## Fork session notes (SuperShade 1.9.36 + Plus, reworked)
+
+- Base is the SuperShade 1.9.36 tree; the Plus extras are kept in `com.supershade.plus` and the changed lines elsewhere are marked `Plus:`.
+- Spicy Lyrics Plus ≥ 0.20 has no `SHADE_REQUEST`/`LIVE_LYRICS` broadcasts any more (its CHANGES.md: "The SuperShade Plus live activity was removed"); `plus/SpicyLink.kt` reads its `com.behnoud.spicylyrics.nowplaying` provider instead (one `json` column; `following`, `title`, `artist`, `album`, `durationMs`, `positionMs`, `playing`, `settled`, `lyricsType`, `lines[]`, `canvasUrl`, `motionCoverUrl`) and keeps the broadcast path for older builds.
+- Liquid Glass gotcha: never express glass as white-with-low-alpha in the colour scheme. Many call sites do `colorScheme.surfaceContainer.copy(alpha = x)`, which replaces the alpha and leaves pure white.
+- No Android SDK was available for this session's edits: they were syntax-checked (Kotlin PSI parse), `SpicyLink.kt` was type-checked against stubs and its parser run on provider-shaped JSON, and the rest was reviewed by hand. Run `bash scripts/dev/check-build.sh` first.
+
+---
+
 ## Open Backlog
 
 ### Features

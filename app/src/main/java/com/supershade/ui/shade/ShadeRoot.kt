@@ -86,6 +86,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.supershade.settings.SplitGestureMode
@@ -237,7 +238,7 @@ fun ShadeRoot(
             pagerState.animateScrollToPage(
                 targetPage,
                 animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioLowBouncy,
+                    dampingRatio = Spring.DampingRatioNoBouncy,
                     stiffness = Spring.StiffnessMediumLow,
                 )
             )
@@ -302,7 +303,7 @@ fun ShadeRoot(
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                 if (dragOffset.value < 0f) {
-                    dragOffset.animateTo(0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
+                    dragOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
                 }
                 return Velocity.Zero
             }
@@ -345,7 +346,11 @@ fun ShadeRoot(
         LocalShadeShapeScheme provides shapeScheme,
         LocalBackdropTheme provides backdropTheme,
     ) {
-        themeWrapper {
+        // Plus: Liquid Glass turns the cards to glass inside the theme.
+        val glassWrapper: @Composable (@Composable () -> Unit) -> Unit = { content ->
+            themeWrapper { com.supershade.plus.LiquidGlass(backdropTheme == BackdropTheme.LIQUID_GLASS, content) }
+        }
+        glassWrapper {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Dimmer scrim — tapping it dismisses the shade.
                 // In AOSP/OneUI, scrim smoothly fades out in real time as the shade is pulled up.
@@ -355,16 +360,22 @@ fun ShadeRoot(
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> (opacity * 0.36f).coerceIn(0.12f, 0.45f)
                     else -> (opacity * 0.65f).coerceIn(0.25f, 0.75f)
                 }
-                val dragFraction = (kotlin.math.abs(dragOffset.value) / screenHeightPx).coerceIn(0f, 1f)
+                // Plus: the scrim and the panel's scale follow the drag in the layer phase (these are
+                // read inside graphicsLayer blocks), so dragging the shade doesn't recompose the
+                // whole panel on every frame.
+                fun dragFraction() = (kotlin.math.abs(dragOffset.value) / screenHeightPx).coerceIn(0f, 1f)
                 // One UI 9 cosine scrim attenuation curve: preserves visual focus before wallpaper reveal
-                val cosineFactor = kotlin.math.cos((Math.PI / 2.0) * Math.pow(dragFraction.toDouble(), 1.35)).toFloat()
-                val liveScrimAlpha = (baseScrimAlpha * cosineFactor * cosineFactor).coerceIn(0f, 1f)
-                val panelScale = (1f - 0.075f * Math.pow(dragFraction.toDouble(), 1.25).toFloat()).coerceIn(0.92f, 1f)
+                fun liveScrimAlpha(): Float {
+                    val cosineFactor = kotlin.math.cos((Math.PI / 2.0) * Math.pow(dragFraction().toDouble(), 1.35)).toFloat()
+                    return (baseScrimAlpha * cosineFactor * cosineFactor).coerceIn(0f, 1f)
+                }
+                fun panelScale() = (1f - 0.075f * Math.pow(dragFraction().toDouble(), 1.25).toFloat()).coerceIn(0.92f, 1f)
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = liveScrimAlpha))
+                        .graphicsLayer { alpha = liveScrimAlpha() }
+                        .background(Color.Black)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -381,8 +392,9 @@ fun ShadeRoot(
                 // Shade panel: expands down from the top, rounded bottom corners, frosted glass backdrop
                 AnimatedVisibility(
                     visible = state.isOpen,
-                    enter = slideInVertically(spring(dampingRatio = 0.78f, stiffness = 420f)) { -it } + fadeIn(tween(180)),
-                    exit  = slideOutVertically(spring(dampingRatio = 0.85f, stiffness = 460f)) { -it } + fadeOut(tween(160)),
+                    // Plus: critically damped, so the panel settles without bouncing past the top edge.
+                    enter = slideInVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 380f)) { -it } + fadeIn(tween(220)),
+                    exit  = slideOutVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 520f)) { -it } + fadeOut(tween(180)),
                 ) {
                     val glassBackdrop = when {
                         opacity >= 0.99f -> {
@@ -390,6 +402,14 @@ fun ShadeRoot(
                         }
                         isAmoled -> Color(0xFF05070A).copy(alpha = opacity)
                         else -> MaterialTheme.colorScheme.surface.copy(alpha = opacity)
+                    }
+                    // Plus: Liquid Glass keeps the panel itself thin (a touch denser at the top), so
+                    // the blur shows through; it goes dense where the window blur isn't available.
+                    val blurOn by com.supershade.plus.BlurSupport.enabled.collectAsState()
+                    val panelBrush: Brush = if (backdropTheme == BackdropTheme.LIQUID_GLASS && opacity < 0.99f && !isAmoled) {
+                        com.supershade.plus.glassPanelBrush(MaterialTheme.colorScheme.surface, opacity, blurOn)
+                    } else {
+                        androidx.compose.ui.graphics.SolidColor(glassBackdrop)
                     }
                     val isTogether = state.splitGestureMode.isTogether
                     val isCombined = isTogether ||
@@ -400,12 +420,13 @@ fun ShadeRoot(
                             .fillMaxSize()
                             .offset { IntOffset(0, dragOffset.value.roundToInt()) }
                             .graphicsLayer {
-                                scaleX = panelScale
-                                scaleY = panelScale
+                                val scale = panelScale()
+                                scaleX = scale
+                                scaleY = scale
                                 transformOrigin = TransformOrigin(0.5f, 0f)
                             }
-                            .background(glassBackdrop)
-                            .pointerInput(isQsExpanded, isEditingTiles, isTogether, state.activePanel, state.visibleNotifications.size) {
+                            .background(panelBrush)
+                            .pointerInput(isQsExpanded, isEditingTiles, isTogether, state.activePanel, state.visibleNotifications.isNotEmpty()) {
                                 if (isEditingTiles) return@pointerInput
                                 val px = this.density
                                 val edgeZonePx = (28f * px).toInt()
@@ -513,7 +534,7 @@ fun ShadeRoot(
                                                         haptics.sheetDetent()
                                                         coroutineScope.launch {
                                                             viewModel.setQsExpanded(false)
-                                                            dragOffset.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow))
+                                                            dragOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
                                                         }
                                                     } else {
                                                         haptics.sheetDetent()
@@ -528,11 +549,11 @@ fun ShadeRoot(
                                                     }
                                                 } else if (dragOffset.value > 0f) {
                                                     coroutineScope.launch {
-                                                        dragOffset.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow))
+                                                        dragOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
                                                     }
                                                 } else if (dragOffset.value < 0f) {
                                                     coroutineScope.launch {
-                                                        dragOffset.animateTo(0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
+                                                        dragOffset.animateTo(0f, spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow))
                                                     }
                                                 }
                                                 break
@@ -684,7 +705,8 @@ fun ShadeRoot(
                                     )
 
                                     state.media?.let { media ->
-                                        PixelMediaCard(
+                                        // Plus: through MediaCard, so Spicy Lyrics' live activity can take its place.
+                                        MediaCard(
                                                 media = media,
                                                 onPlayPause = { viewModel.mediaPlayPause() },
                                                 onSkipNext = { viewModel.mediaSkipNext() },

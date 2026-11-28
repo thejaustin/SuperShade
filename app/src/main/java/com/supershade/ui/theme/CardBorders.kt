@@ -45,14 +45,15 @@ fun getCardBorder(
 
     val backdropTheme = LocalBackdropTheme.current
     if (backdropTheme == BackdropTheme.LIQUID_GLASS) {
+        // Plus: a rim lit from the top left, fading through the middle, with a faint counter-glint
+        // at the bottom right. The gradient spans the card (not a fixed pixel size), so a wide
+        // container and a small tile catch the light alike.
         val specularBrush = Brush.linearGradient(
             colors = listOf(
-                Color.White.copy(alpha = (alpha * 1.6f).coerceIn(0.25f, 0.70f)),
-                MaterialTheme.colorScheme.primary.copy(alpha = (alpha * 0.9f).coerceIn(0.18f, 0.50f)),
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = (alpha * 0.45f).coerceIn(0.10f, 0.28f)),
+                Color.White.copy(alpha = (alpha * 1.5f).coerceIn(0.22f, 0.60f)),
+                Color.White.copy(alpha = (alpha * 0.25f).coerceIn(0.04f, 0.12f)),
+                Color.White.copy(alpha = (alpha * 0.70f).coerceIn(0.10f, 0.32f)),
             ),
-            start = Offset.Zero,
-            end = Offset(450f, 450f),
         )
         return BorderStroke(borderWidth.widthDp.dp, specularBrush)
     }

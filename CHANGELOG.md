@@ -5,6 +5,28 @@ Releases follow [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Fork — SuperShade 1.9.36 + Plus extras, reworked]
+
+### Fixed
+- **Spicy Lyrics live activity** — Spicy Lyrics Plus 0.20 removed the broadcast link this relied on, so the lyrics never arrived. The shade now reads Spicy Lyrics Plus's `nowplaying` content provider (permission `READ_NOW_PLAYING`, granted at install) every second or so while the shade or a media pop-up is up, runs the clock between answers, reuses unchanged lyrics, and only updates the card when something really changed. The old broadcast link still works for older builds. Play/pause shows at once and resyncs; the overlay pin only appears where Spicy Lyrics can float its overlay. Settings → SuperShade Plus says what's missing (not installed / permission / waiting / connected).
+- **Liquid Glass washed everything white** — the glass surfaces were white at a small alpha, but many cards re-set that alpha (`surfaceContainer.copy(alpha = 0.55f)`), which turned them into flat 55% white sheets. The glass colours are now tinted from the theme's own surface (lifted toward white in dark, toward the surface in light), so they stay translucent and dark with readable text. The rim is a lit top-left edge with a faint counter-glint, spanning the card rather than a fixed 450 px. Notification cards get the rim too. Without a window blur the glass thickens by itself.
+- **Notifications jumped around** — a re-post of a notification used to remove it and re-sort by its new post time, so counters, downloads and music flew to the top and re-animated the list. They are now swapped in place; only new notifications, or ones with new words, move up. An identical re-post changes nothing.
+- **Swiping a notification flipped the page** — Plus's larger touch slop let the Notifications/Quick Settings pager win the gesture. The slop is the system's again (the sensitivity setting still sets the distance and fling speed).
+- **Notification cards in Together mode** now keep their own swipe/expanded state when the ones above them come and go (they had no keys), and a group keeps its key when it moves between sections.
+- **The shade's gesture handling restarted at every new notification** (dropping a swipe in flight); it now restarts only when the list goes between empty and not.
+
+### Added
+- **Background blur** (Settings → SuperShade Plus): 0–200% of the backdrop style's blur.
+- The blur behind the shade now **eases in and out** with the panel (it used to snap on at full strength and off again).
+- `ForkInfo.UPDATE_REPO` (from `-PupdateRepo`, passed by the release workflow): the updater only ever looks in this fork's own repository.
+
+### Changed (smoother)
+- The shade panel opens and closes critically damped (no bounce past the top edge), and its snap-back after a short drag no longer overshoots into a gap at the bottom. Page flips, the Together list, stacked-group expansion, the tile area's resizing and the swipe spring-back are calmer too (no jelly).
+- The scrim and the panel's drag scale are read in the layer phase, so dragging the shade no longer recomposes the whole panel every frame.
+- Swiped cards fade instead of tilting; the swipe's red track is a soft wash.
+
+---
+
 ## [1.9.36] — 2026-10-06
 
 ### Added & Enhanced (One UI 9, Pixel Expressive, Nothing OS 3.0 & Cyberpunk HUD Theme Polish)

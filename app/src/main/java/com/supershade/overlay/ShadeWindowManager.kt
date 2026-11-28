@@ -69,6 +69,11 @@ class ShadeWindowManager(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var hideJob: Job? = null
 
+    // Plus: the blur behind the shade eases in and out with the panel instead of snapping on
+    // the instant the window is added and off the instant it is removed.
+    private var blurTarget = 0
+    private var blurAnimator: android.animation.ValueAnimator? = null
+
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.MATCH_PARENT,
@@ -101,6 +106,15 @@ class ShadeWindowManager(
     }
 
     init {
+        // Plus: tell the glass whether the window blur works, so it can go denser when it doesn't.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                com.supershade.plus.BlurSupport.enabled.value = windowManager.isCrossWindowBlurEnabled
+                windowManager.addCrossWindowBlurEnabledListener(context.mainExecutor) { enabled ->
+                    com.supershade.plus.BlurSupport.enabled.value = enabled
+                }
+            } catch (_: Throwable) {}
+        }
         scope.launch {
             viewModel.state
                 .map { it.backdropTheme to it.backdropOpacity }
@@ -114,28 +128,57 @@ class ShadeWindowManager(
     private fun applyBackdropTheme(backdrop: BackdropTheme, opacity: Float = 0.78f) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val density = context.resources.displayMetrics.density
-            if (opacity >= 0.99f || backdrop == BackdropTheme.OPAQUE) {
-                @Suppress("DEPRECATION")
-                params.flags = params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-                params.blurBehindRadius = 0
+            blurTarget = if (opacity >= 0.99f || backdrop == BackdropTheme.OPAQUE) {
+                0
             } else {
-                @Suppress("DEPRECATION")
-                params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                val targetRadius = when (backdrop) {
+                val stock = when (backdrop) {
                     BackdropTheme.TRANSPARENT -> (16 * density).toInt().coerceIn(35, 60)
                     BackdropTheme.LIQUID_GLASS -> (24 * density).toInt().coerceIn(60, 95)
                     BackdropTheme.FROSTED_GLASS -> (28 * density).toInt().coerceIn(75, 115)
                     BackdropTheme.BLURRY -> (45 * density).toInt().coerceIn(120, 160)
                     else -> ((15f + (opacity * 34f)) * density).toInt().coerceIn(35, 160)
                 }
-                params.blurBehindRadius = targetRadius
+                // Plus: Settings → SuperShade Plus → Background blur scales it (0 = none, 200 = twice).
+                (stock * com.supershade.plus.PlusSettings.backdropBlur(context) / 100f).toInt().coerceIn(0, 280)
             }
-            overlayView?.let { view ->
-                if (view.isAttachedToWindow) {
-                    try {
-                        windowManager.updateViewLayout(view, params)
-                    } catch (_: Exception) {}
-                }
+            // Already showing: settle to the new strength. Otherwise show() eases it in.
+            if (overlayView != null && hideJob == null) rampBlur(blurTarget, 200L)
+        }
+    }
+
+    /** Plus: moves the blur behind the shade to [to] px over [durationMs], a frame at a time. */
+    private fun rampBlur(to: Int, durationMs: Long) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        blurAnimator?.cancel()
+        blurAnimator = null
+        val from = params.blurBehindRadius
+        if (overlayView == null || from == to) {
+            applyBlurRadius(to)
+            return
+        }
+        blurAnimator = android.animation.ValueAnimator.ofInt(from, to).apply {
+            duration = durationMs
+            interpolator = android.view.animation.AccelerateDecelerateInterpolator()
+            addUpdateListener { applyBlurRadius(it.animatedValue as Int) }
+            start()
+        }
+    }
+
+    /** Plus: sets the blur behind the shade to [radius] px (0 turns it off) and pushes it to the window. */
+    private fun applyBlurRadius(radius: Int) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val r = radius.coerceAtLeast(0)
+        @Suppress("DEPRECATION")
+        val flag = WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        val newFlags = if (r > 0) params.flags or flag else params.flags and flag.inv()
+        if (r == params.blurBehindRadius && newFlags == params.flags) return
+        params.flags = newFlags
+        params.blurBehindRadius = r
+        overlayView?.let { view ->
+            if (view.isAttachedToWindow) {
+                try {
+                    windowManager.updateViewLayout(view, params)
+                } catch (_: Exception) {}
             }
         }
     }
@@ -153,6 +196,8 @@ class ShadeWindowManager(
         hideJob = null
 
         if (overlayView != null) {
+            // Shown again while it was still closing: the blur comes back with it.
+            rampBlur(blurTarget, 220L)
             if (!viewModel.state.value.isOpen) {
                 viewModel.open(expandQs = expandQs)
             }
@@ -164,6 +209,9 @@ class ShadeWindowManager(
         owner.start()
         val s = viewModel.state.value
         applyBackdropTheme(s.backdropTheme, s.backdropOpacity)
+        // Plus: the window starts with no blur and eases it in once it is added (below).
+        blurAnimator?.cancel()
+        applyBlurRadius(0)
 
         val view = ComposeView(context).apply {
             setViewTreeLifecycleOwner(owner)
@@ -206,6 +254,7 @@ class ShadeWindowManager(
         } catch (e: Exception) {
             android.util.Log.e("ShadeWindowManager", "Failed to add overlay window", e)
         }
+        rampBlur(blurTarget, 280L)
         attachStatusBarBlocker()
         // Dispatch window insets to the ComposeView so statusBarsPadding() and
         // similar modifiers resolve to the correct values in an overlay window.
@@ -222,10 +271,14 @@ class ShadeWindowManager(
         if (hideJob?.isActive == true) return
         detachStatusBarBlocker()
         viewModel.close()
+        // Plus: the blur eases out with the panel.
+        rampBlur(0, 240L)
         val viewToRemove = overlayView
         val ownerToStop = lifecycleOwner
         hideJob = scope.launch {
             delay(260L)
+            blurAnimator?.cancel()
+            blurAnimator = null
             if (viewToRemove != null) {
                 try {
                     windowManager.removeView(viewToRemove)

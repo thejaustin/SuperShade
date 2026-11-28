@@ -1,5 +1,15 @@
 # SuperShade
 
+> **This is a direct fork of [SuperShade](https://github.com/thejaustin/SuperShade)** (based on 1.9.36) with every SuperShade Plus extra on top. The fork's own code lives in `com.supershade.plus`, and the few lines it changes elsewhere are marked `Plus:`, so the original's new work merges in cleanly.
+>
+> - **Spicy Lyrics live activity**: with [Spicy Lyrics Plus](https://github.com/Kingexplosion707/Spicy-Lyrics-Android-Extra) installed, the media card becomes a live activity with word-synced lyrics in Spicy Lyrics' style, the animated album cover, and the Spotify Canvas playing behind it. It reads Spicy Lyrics Plus's *now-playing provider* (0.20 and newer; the old broadcast link is still understood for older builds), and Settings → SuperShade Plus shows whether the link is working.
+> - **Liquid Glass** (Appearance → Backdrop): frosted glass cards over the blurred backdrop with a lit specular rim. It stays dark and readable, and goes denser by itself where the system's window blur is off (battery saver).
+> - **Background blur** (Settings → SuperShade Plus): how strongly the screen behind the shade is blurred, 0–200% of the backdrop style's own, easing in and out with the panel instead of snapping.
+> - **Steadier, smoother notifications**: a notification an app re-posts (a counter, a download, music) is updated where it stands instead of jumping to the top; swiping a card dismisses it instead of flipping the page; cards keep their own expanded/swipe state; no bounce past the top edge when the shade opens.
+> - **Adjustable swipe zone**: set where along the top a swipe opens the shade, how deep that reaches, and a gap over the camera so a dynamic island stays tappable.
+> - **Strict block**: through Shizuku, the system's own shade is kept from opening at all.
+> - Builds from `main` are published as releases signed with one shared key, so the in-app updater works (the workflow tells the app which repository to look in), and the original SuperShade's new work is merged in once a week.
+
 [![GitHub Release](https://img.shields.io/github/v/release/thejaustin/SuperShade?style=flat-square&color=36BCF7&labelColor=1a1b27&label=Latest)](https://github.com/thejaustin/SuperShade/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/thejaustin/SuperShade/total?style=flat-square&color=3DDC84&labelColor=1a1b27&logo=android&label=Downloads)](https://github.com/thejaustin/SuperShade/releases)
 [![Stars](https://img.shields.io/github/stars/thejaustin/SuperShade?style=flat-square&color=FFD700&labelColor=1a1b27&logo=github&label=Stars)](https://github.com/thejaustin/SuperShade/stargazers)

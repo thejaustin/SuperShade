@@ -117,13 +117,43 @@ class NotificationRepository(
     // key → timestamp when snooze expires; in-memory only, reset on service restart
     private val snoozedUntil = mutableMapOf<String, Long>()
 
+    /**
+     * Plus: when each notification takes its place in the list. An app re-posting a notification
+     * (a step counter, a download, music) refreshes its post time every time, which used to throw
+     * it to the top and re-animate the whole list. It now keeps its place; only a new notification,
+     * or a non-ongoing one with new words, moves up.
+     */
+    private val sortTimes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     private fun sortNotifications(list: List<ShadeNotification>): List<ShadeNotification> {
         val pinned = _pinnedKeys.value
         return list.sortedWith(
             compareByDescending<ShadeNotification> { it.key in pinned }
-                .thenByDescending { it.postTime }
+                .thenByDescending { sortTimes[it.key] ?: it.postTime }
         )
     }
+
+    /** Whether [other] would look the same in the shade: nothing there to redraw. */
+    private fun ShadeNotification.looksSameAs(other: ShadeNotification): Boolean =
+        title == other.title &&
+            text == other.text &&
+            subText == other.subText &&
+            category == other.category &&
+            isGroupSummary == other.isGroupSummary &&
+            groupKey == other.groupKey &&
+            isClearable == other.isClearable &&
+            isOngoing == other.isOngoing &&
+            isConversation == other.isConversation &&
+            conversationTitle == other.conversationTitle &&
+            progress == other.progress &&
+            progressMax == other.progressMax &&
+            isProgressIndeterminate == other.isProgressIndeterminate &&
+            channelId == other.channelId &&
+            otpCode == other.otpCode &&
+            isVipAlert == other.isVipAlert &&
+            (largeIcon == null) == (other.largeIcon == null) &&
+            (picture == null) == (other.picture == null) &&
+            actions.map { it.label } == other.actions.map { it.label }
 
     fun togglePin(key: String) {
         val willPin = key !in _pinnedKeys.value
@@ -229,9 +259,23 @@ class NotificationRepository(
         if (isSnoozed(shade.key)) return
 
         // Capture whether this key is genuinely new BEFORE updating the list.
-        val isNew = _notifications.value.none { it.key == shade.key }
+        val existing = _notifications.value.firstOrNull { it.key == shade.key }
+        val isNew = existing == null
+
+        // Plus: a notification already in the list is updated where it stands. It moves to the top
+        // only when it is new, or (not being an ongoing one, or a progress bar) says something new.
+        val moveUp = existing == null ||
+            (!shade.isOngoing && shade.progressMax == 0 && (existing.title != shade.title || existing.text != shade.text))
+        if (moveUp) sortTimes[shade.key] = shade.postTime
+        else if (!sortTimes.containsKey(shade.key)) sortTimes[shade.key] = existing?.postTime ?: shade.postTime
+
+        // Nothing to redraw (an app re-posting the same words): leave the list as it is.
+        if (!moveUp && existing != null && existing.looksSameAs(shade)) return
 
         _notifications.update { current ->
+            if (!moveUp && current.any { it.key == shade.key }) {
+                return@update current.map { if (it.key == shade.key) shade else it }
+            }
             val without = current.filter { it.key != shade.key }
             // If this is a group summary and we already have child notifications for
             // this group, omit the summary — children carry all the visible content.
@@ -255,6 +299,7 @@ class NotificationRepository(
 
     fun onNotificationRemoved(key: String) {
         activeSbns.remove(key)
+        sortTimes.remove(key)
         if (_voiceRecorderNotification.value?.key == key) {
             _voiceRecorderNotification.value = null
         }
@@ -276,6 +321,14 @@ class NotificationRepository(
             }
         }
         _notifications.update { current -> current.filter { it.key != key } }
+    }
+
+    /** Plus: a notification marked to go away once opened goes, as the system shade does it. */
+    fun autoCancelAfterLaunch(key: String) {
+        val sbn = activeSbns[key] ?: return
+        if (sbn.notification.flags and android.app.Notification.FLAG_AUTO_CANCEL != 0 && sbn.isClearable) {
+            canceller?.invoke(key)
+        }
     }
 
     fun cancelAndRemove(key: String) {

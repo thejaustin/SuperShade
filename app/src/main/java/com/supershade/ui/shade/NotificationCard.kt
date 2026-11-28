@@ -214,7 +214,8 @@ fun NotificationCard(
             val trackBgColor = when (shadeTheme) {
                 is ShadeTheme.Cyberpunk -> Color(0xFFFF0055).copy(alpha = (progress * 0.40f).coerceIn(0f, 0.35f))
                 is ShadeTheme.Nothing -> Color(0xFFD71920).copy(alpha = (progress * 0.45f).coerceIn(0f, 0.40f))
-                else -> Color(0xFFE53935).copy(alpha = (progress * 0.45f).coerceIn(0f, 0.40f))
+                // Plus: a soft wash, not a red slab, so the swipe stays calm.
+                else -> Color(0xFFE53935).copy(alpha = (progress * 0.30f).coerceIn(0f, 0.24f))
             }
             val badgeColor = when (shadeTheme) {
                 is ShadeTheme.Cyberpunk -> if (isPastDismissThreshold) Color(0xFFFF0055) else Color(0xFFFF0055).copy(alpha = 0.85f)
@@ -341,7 +342,10 @@ fun NotificationCard(
         val cardBorder = when (shadeTheme) {
             is ShadeTheme.Cyberpunk -> BorderStroke(1.dp, Color(0xFF00F0FF).copy(alpha = 0.45f))
             is ShadeTheme.Nothing -> BorderStroke(1.dp, Color.White.copy(alpha = 0.16f))
-            is ShadeTheme.OneUI -> BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
+            // Plus: on Liquid Glass the card catches the light along its rim, as the tiles do.
+            is ShadeTheme.OneUI ->
+                if (com.supershade.ui.theme.LocalBackdropTheme.current == com.supershade.ui.theme.BackdropTheme.LIQUID_GLASS) getCardBorder(alpha = 0.25f)
+                else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f))
             is ShadeTheme.Pixel -> null
             else -> getCardBorder(alpha = 0.25f)
         }
@@ -1086,7 +1090,7 @@ fun NotificationCard(
                                     if (action.replyInput != null) {
                                         replyingAction = action
                                     } else {
-                                        try { action.pendingIntent?.send() } catch (_: Exception) {}
+                                        com.supershade.plus.PendingLaunch.send(context, action.pendingIntent)
                                     }
                                 },
                                 interactionSource = actionInteraction,
@@ -1141,7 +1145,7 @@ fun NotificationCard(
                                     arrayOf(ri), intent,
                                     android.os.Bundle().apply { putCharSequence(ri.resultKey, replyText) }
                                 )
-                                try { action.pendingIntent?.send(context, 0, intent) } catch (_: Exception) {}
+                                com.supershade.plus.PendingLaunch.send(context, action.pendingIntent, intent)
                                 onReply?.invoke(notification, replyText)
                                 replyingAction = null
                             }

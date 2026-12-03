@@ -119,6 +119,9 @@ import com.supershade.domain.notification.NotificationRepository
 import com.supershade.domain.notification.model.NotificationAction
 import com.supershade.domain.notification.model.ShadeNotification
 import com.supershade.settings.ShadeSettings
+import com.supershade.settings.PopupStyle
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import com.supershade.ui.theme.CyberpunkShadeTheme
 import com.supershade.ui.theme.DarkThemeMode
 import com.supershade.ui.theme.LocalShadeTheme
@@ -158,6 +161,26 @@ class HeadsUpOverlay(
     private var currentLifecycleOwner: HeadsUpLifecycleOwner? = null
     private var currentDismissToken: Any? = null
 
+    // Cached so the first frame of a popup already has the right look (no flash of the default).
+    @Volatile private var popupStyle = PopupStyle.MATCH_THEME
+    @Volatile private var popupOpacity = 0.9f
+    private val prefsScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
+
+    init {
+        settings?.let { s ->
+            s.popupStyle.onEach { popupStyle = it }.launchIn(prefsScope)
+            s.popupOpacity.onEach { popupOpacity = it }.launchIn(prefsScope)
+        }
+    }
+
+    /** Blur only helps see-through styles; opaque or black cards skip it. */
+    private fun applyPopupWindowStyle(style: PopupStyle) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val blur = style == PopupStyle.MATCH_THEME || style == PopupStyle.GLASS
+        params.flags = if (blur) params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        else params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+    }
+
     private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.WRAP_CONTENT,
@@ -187,6 +210,9 @@ class HeadsUpOverlay(
     fun show(notification: ShadeNotification, autoDismissMs: Long = 4_500L) {
         handler.post {
             dismissCurrent()
+            val style = popupStyle
+            val opacity = popupOpacity
+            applyPopupWindowStyle(style)
             val owner = HeadsUpLifecycleOwner()
             currentLifecycleOwner = owner
 
@@ -235,9 +261,12 @@ class HeadsUpOverlay(
                         LocalSuperHaptics provides superHaptics,
                     ) {
                         themeWrapper {
+                          PopupColorScope(style) {
                             HeadsUpCard(
                                 notification = notification,
                                 isAmoled = isAmoled,
+                                style = style,
+                                opacity = opacity,
                                 onTap = {
                                     com.supershade.util.PendingIntents.openNotification(context, notification.contentIntent, notification.packageName)
                                     handler.post { dismissCurrent() }
@@ -258,6 +287,7 @@ class HeadsUpOverlay(
                                     handler.removeCallbacksAndMessages(null)
                                 },
                             )
+                          }
                         }
                     }
                 }
@@ -400,6 +430,8 @@ class HeadsUpOverlay(
     private fun HeadsUpCard(
         notification: ShadeNotification,
         isAmoled: Boolean = false,
+        style: PopupStyle = PopupStyle.MATCH_THEME,
+        opacity: Float = 0.9f,
         onTap: () -> Unit,
         onHide: () -> Unit,
         onDismiss: () -> Unit,
@@ -468,17 +500,30 @@ class HeadsUpOverlay(
                 is ShadeTheme.OneUI -> RoundedCornerShape(26.dp)
                 else -> RoundedCornerShape(28.dp)
             }
-            val cardBorder = when (theme) {
+            val themeBorder = when (theme) {
                 is ShadeTheme.Cyberpunk -> BorderStroke(1.dp, Color(0xFF00F0FF).copy(alpha = 0.50f))
                 is ShadeTheme.Nothing -> BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
                 is ShadeTheme.OneUI -> BorderStroke(1.dp, Color.White.copy(alpha = 0.08f))
                 else -> getCardBorder(alpha = 0.35f)
             }
-            val cardBg = when {
-                isAmoled -> Color(0xF005070A)
-                theme is ShadeTheme.Cyberpunk -> Color(0xEB060A14)
-                theme is ShadeTheme.Nothing -> Color(0xEB0A0B0E)
-                else -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.84f)
+            val cardBorder = when (style) {
+                PopupStyle.PURE_BLACK -> BorderStroke(1.dp, Color.White.copy(alpha = 0.10f))
+                PopupStyle.GLASS -> BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+                PopupStyle.SOLID -> null
+                PopupStyle.OUTLINE -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.85f))
+                PopupStyle.MATCH_THEME -> themeBorder
+            }
+            val cardBg = when (style) {
+                PopupStyle.PURE_BLACK -> Color.Black.copy(alpha = opacity)
+                PopupStyle.GLASS -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity * 0.55f)
+                PopupStyle.SOLID -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = opacity)
+                PopupStyle.OUTLINE -> Color(0xFF0B0D10).copy(alpha = opacity * 0.85f)
+                PopupStyle.MATCH_THEME -> when {
+                    isAmoled -> Color(0xFF05070A)
+                    theme is ShadeTheme.Cyberpunk -> Color(0xFF060A14)
+                    theme is ShadeTheme.Nothing -> Color(0xFF0A0B0E)
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                }.copy(alpha = opacity)
             }
             Card(
                 shape = cardShape,
@@ -1361,4 +1406,29 @@ class HeadsUpOverlay(
             vmStore.clear()
         }
     }
+}
+
+/**
+ * Pure black and Outline cards are always dark, so their text and chips need light colours
+ * even when the phone is in light mode.
+ */
+@Composable
+private fun PopupColorScope(style: PopupStyle, content: @Composable () -> Unit) {
+    if (style != PopupStyle.PURE_BLACK && style != PopupStyle.OUTLINE) {
+        content()
+        return
+    }
+    val base = MaterialTheme.colorScheme
+    MaterialTheme(
+        colorScheme = base.copy(
+            onSurface = Color.White,
+            onSurfaceVariant = Color(0xFFB9BDC6),
+            surfaceContainerHigh = Color(0xFF15171B),
+            surfaceContainerHighest = Color(0xFF1D2025),
+            outlineVariant = Color(0xFF2B2E35),
+        ),
+        typography = MaterialTheme.typography,
+        shapes = MaterialTheme.shapes,
+        content = content,
+    )
 }

@@ -148,6 +148,31 @@ enum class AccentColor(val label: String, val hex: Long) {
     MONET("Dynamic", 0L);
 }
 
+/** How strong SuperShade's own haptics are. Scales every effect; OFF silences them. */
+enum class HapticStrength(val id: String, val label: String, val scale: Float) {
+    OFF("off", "Off", 0f),
+    LIGHT("light", "Light", 0.6f),
+    NORMAL("normal", "Normal", 1f),
+    STRONG("strong", "Strong", 1.35f);
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: NORMAL
+    }
+}
+
+/** Look of heads-up (popup) notifications. */
+enum class PopupStyle(val id: String, val label: String, val subtitle: String) {
+    MATCH_THEME("match", "Match theme", "Same colours as the shade"),
+    PURE_BLACK("black", "Pure black", "True black card with white text, made for OLED"),
+    GLASS("glass", "Frosted glass", "See-through with the app behind blurred"),
+    SOLID("solid", "Solid", "Opaque card, no blur"),
+    OUTLINE("outline", "Outline", "Dark translucent card with an accent border");
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: MATCH_THEME
+    }
+}
+
 enum class SplitGestureMode(
     val id: String,
     val label: String,
@@ -241,6 +266,9 @@ class ShadeSettings(private val context: Context) {
         private val TILE_COLUMNS_KEY = stringPreferencesKey("tile_columns")
         private val SHOW_WIDE_CARDS_KEY = booleanPreferencesKey("show_wide_cards")
         private val SPLIT_GESTURE_MODE_KEY = stringPreferencesKey("split_gesture_mode")
+        private val HAPTIC_STRENGTH_KEY = stringPreferencesKey("haptic_strength")
+        private val POPUP_STYLE_KEY = stringPreferencesKey("popup_style")
+        private val POPUP_OPACITY_KEY = floatPreferencesKey("popup_opacity")
         private val TORCH_STRENGTH_LEVEL_KEY = intPreferencesKey("torch_strength_level")
         private val CARD_BORDER_WIDTH_KEY = stringPreferencesKey("card_border_width")
         private val SHOW_PANEL_SWITCHER_PILL_KEY = booleanPreferencesKey("show_panel_switcher_pill")
@@ -681,5 +709,21 @@ class ShadeSettings(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs.remove(APP_CATEGORY_OVERRIDES_KEY)
         }
+    }
+
+    val hapticStrength: Flow<HapticStrength> = context.dataStore.data.map { HapticStrength.fromId(it[HAPTIC_STRENGTH_KEY]) }
+    suspend fun setHapticStrength(value: HapticStrength) {
+        context.dataStore.edit { it[HAPTIC_STRENGTH_KEY] = value.id }
+    }
+
+    val popupStyle: Flow<PopupStyle> = context.dataStore.data.map { PopupStyle.fromId(it[POPUP_STYLE_KEY]) }
+    suspend fun setPopupStyle(value: PopupStyle) {
+        context.dataStore.edit { it[POPUP_STYLE_KEY] = value.id }
+    }
+
+    /** 0.3 – 1.0. Applies to every popup style. */
+    val popupOpacity: Flow<Float> = context.dataStore.data.map { (it[POPUP_OPACITY_KEY] ?: 0.9f).coerceIn(0.3f, 1f) }
+    suspend fun setPopupOpacity(value: Float) {
+        context.dataStore.edit { it[POPUP_OPACITY_KEY] = value.coerceIn(0.3f, 1f) }
     }
 }

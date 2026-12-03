@@ -16,6 +16,7 @@ import org.koin.android.ext.android.inject
 class NotificationCollector : NotificationListenerService() {
 
     companion object {
+        private const val TAG = "SuperShade/NLS"
         @Volatile var instance: NotificationCollector? = null
             private set
     }
@@ -26,8 +27,17 @@ class NotificationCollector : NotificationListenerService() {
         repository.onNotificationPosted(sbn)
     }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification) {
-        repository.onNotificationRemoved(sbn.key)
+    /**
+     * The 3-argument form carries why the notification went away (user dismiss, app cancel,
+     * snooze, and so on). The Vault needs that to tell "the app withdrew this" apart from
+     * "the user cleared it". Overriding this one means the shorter overloads aren't called.
+     */
+    override fun onNotificationRemoved(
+        sbn: StatusBarNotification,
+        rankingMap: RankingMap?,
+        reason: Int,
+    ) {
+        repository.onNotificationRemoved(sbn.key, reason)
     }
 
     override fun onListenerConnected() {
@@ -36,17 +46,23 @@ class NotificationCollector : NotificationListenerService() {
         repository.canceller = { key ->
             try {
                 cancelNotification(key)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "cancelNotification failed for $key", e)
+            }
         }
         repository.snoozer = { key, durationMs ->
             try {
                 snoozeNotification(key, durationMs)
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "snoozeNotification failed for $key", e)
+            }
         }
         repository.clearAller = {
             try {
                 cancelAllNotifications()
-            } catch (_: Exception) {}
+            } catch (e: Exception) {
+                android.util.Log.w(TAG, "cancelAllNotifications failed", e)
+            }
         }
         refreshNotifications()
     }

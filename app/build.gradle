@@ -6,7 +6,7 @@ plugins {
 }
 
 // Version can be overridden by CI via: -PversionCode=123 -PversionName=1.2.3
-def appVersionCode = project.findProperty("versionCode")?.toInteger() ?: 62
+def appVersionCode = project.findProperty("versionCode")?.toInteger() ?: 200
 def appVersionName = project.findProperty("versionName") ?: "2.0.0-alpha01"
 
 android {

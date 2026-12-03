@@ -55,6 +55,18 @@ class ShadeViewModel(
     private val _state = MutableStateFlow(ShadeState())
     val state: StateFlow<ShadeState> = _state.asStateFlow()
 
+    // Live finger position while the shade is being pulled down from the status bar.
+    // The touch strip keeps the gesture, so it forwards the drag here and the shade
+    // window follows it instead of popping open.
+    private val _pull = MutableStateFlow<ShadePull>(ShadePull.Idle)
+    val pull: StateFlow<ShadePull> = _pull.asStateFlow()
+
+    fun pullDrag(distancePx: Float) { _pull.value = ShadePull.Dragging(distancePx) }
+    fun pullRelease(distancePx: Float, velocityPxPerSec: Float) {
+        _pull.value = ShadePull.Released(distancePx, velocityPxPerSec)
+    }
+    fun pullConsumed() { _pull.value = ShadePull.Idle }
+
     private var positionTickerJob: Job? = null
     private var brightnessJob: Job? = null
 

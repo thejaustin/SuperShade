@@ -98,3 +98,12 @@ data class ShadeState(
 ) {
     val isNotificationCompact: Boolean get() = notificationDensity == com.supershade.settings.NotificationDensity.COMPACT || tileSize == com.supershade.settings.TileSize.COMPACT
 }
+
+/** State of a pull-down gesture that started on the status bar. */
+sealed interface ShadePull {
+    data object Idle : ShadePull
+    /** Finger is down; [distancePx] is how far it has travelled since the pull began. */
+    data class Dragging(val distancePx: Float) : ShadePull
+    /** Finger lifted; the shade settles open or closed using [velocityPxPerSec]. */
+    data class Released(val distancePx: Float, val velocityPxPerSec: Float) : ShadePull
+}

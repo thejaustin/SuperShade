@@ -14,6 +14,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -99,6 +100,7 @@ import com.supershade.ui.theme.getCardBorder
 import com.supershade.viewmodel.ShadePanel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import com.supershade.viewmodel.ShadePull
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -257,13 +259,60 @@ fun ShadeRoot(
         if (state.isOpen) {
             isSettled = false
             openTimeMs = System.currentTimeMillis()
-            dragOffset.snapTo(0f)
             horizontalPanOffset.snapTo(0f)
+            if (viewModel.pull.value is ShadePull.Idle) {
+                // Opened by a button, shortcut or key: slide in from the top.
+                dragOffset.snapTo(-screenHeightPx)
+                launch { dragOffset.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 420f)) }
+            }
+            // Otherwise the finger is driving it (see the pull collector below).
             delay(400L)
             isSettled = true
         } else {
             isSettled = false
             isEditingTiles = false
+        }
+    }
+
+    // Status-bar pull: the shade tracks the finger, then settles with the release velocity.
+    // Fully open after pulling ~45% of the screen; past that it stretches a little.
+    val pullRangePx = screenHeightPx * 0.45f
+    val flingPxPerSec = with(density) { 600.dp.toPx() }
+    fun pullOffsetFor(distance: Float): Float {
+        val progress = distance / pullRangePx
+        return if (progress <= 1f) {
+            -screenHeightPx * (1f - progress)
+        } else {
+            // Rubber band: diminishing extra stretch, capped at ~5% of the screen.
+            val extra = (progress - 1f) * pullRangePx
+            screenHeightPx * 0.05f * (1f - 1f / (1f + extra / (screenHeightPx * 0.15f)))
+        }
+    }
+    LaunchedEffect(Unit) {
+        viewModel.pull.collect { p ->
+            when (p) {
+                is ShadePull.Idle -> Unit
+                is ShadePull.Dragging -> dragOffset.snapTo(pullOffsetFor(p.distancePx))
+                is ShadePull.Released -> {
+                    dragOffset.snapTo(pullOffsetFor(p.distancePx))
+                    val v = p.velocityPxPerSec
+                    val progress = p.distancePx / pullRangePx
+                    val open = v > flingPxPerSec || (v > -flingPxPerSec && progress > 0.30f)
+                    viewModel.pullConsumed()
+                    if (open) {
+                        haptics.sheetSnap(expanded = true)
+                        dragOffset.animateTo(
+                            0f,
+                            spring(dampingRatio = 0.82f, stiffness = 380f),
+                            initialVelocity = v.coerceAtMost(with(density) { 4000.dp.toPx() }),
+                        )
+                    } else {
+                        haptics.lightTap()
+                        dragOffset.animateTo(-screenHeightPx, spring(dampingRatio = 1f, stiffness = 600f), initialVelocity = v)
+                        onDismiss()
+                    }
+                }
+            }
         }
     }
 
@@ -381,7 +430,8 @@ fun ShadeRoot(
                 // Shade panel: expands down from the top, rounded bottom corners, frosted glass backdrop
                 AnimatedVisibility(
                     visible = state.isOpen,
-                    enter = slideInVertically(spring(dampingRatio = 0.78f, stiffness = 420f)) { -it } + fadeIn(tween(180)),
+                    // Entry motion is driven by dragOffset (finger or spring), not by this transition.
+                    enter = EnterTransition.None,
                     exit  = slideOutVertically(spring(dampingRatio = 0.85f, stiffness = 460f)) { -it } + fadeOut(tween(160)),
                 ) {
                     val glassBackdrop = when {

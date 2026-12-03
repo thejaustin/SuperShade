@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.view.Gravity
 import android.view.MotionEvent
-import android.view.VelocityTracker
 import android.view.View
 import android.view.WindowManager
 
@@ -25,6 +24,8 @@ class GestureOverlay(
     private val isShadeOpen: () -> Boolean = { false },
     private val splitGestureMode: () -> SplitGestureMode = { SplitGestureMode.SEPARATE_70_30 },
     private val onSwipeDown: (expandQs: Boolean) -> Unit,
+    private val onPull: (distancePx: Float) -> Unit = {},
+    private val onRelease: (distancePx: Float, velocityPxPerSec: Float) -> Unit = { _, _ -> },
     private val onBrightnessSwipe: ((Int) -> Unit)? = null,
 ) {
 
@@ -71,114 +72,41 @@ class GestureOverlay(
         }
     }
 
+    private val detector = PullGestureDetector(
+        context = context,
+        splitGestureMode = splitGestureMode,
+        onOpen = onSwipeDown,
+        onPull = onPull,
+        onRelease = onRelease,
+        onBrightness = onBrightnessSwipe,
+    )
+
     fun attach() {
         if (overlayView != null) return
-        var startX = 0f
-        var startY = 0f
-        var triggered = false
-        var isBrightnessScrubbing = false
-        var lastBrightnessStep = -1
-        var velocityTracker: VelocityTracker? = null
-        val density = context.resources.displayMetrics.density
-        // Responsive pull threshold: 14dp downward motion
-        val dragThreshold = (14f * density).coerceAtLeast(20f)
-
         val view = View(context).apply {
             setOnTouchListener { v, event ->
-                if (isShadeOpen()) return@setOnTouchListener false
-                val wmCurrent = windowManager ?: return@setOnTouchListener false
-
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        startX = event.rawX
-                        startY = event.rawY
-                        triggered = false
-                        isBrightnessScrubbing = false
-                        lastBrightnessStep = -1
-                        velocityTracker?.recycle()
-                        velocityTracker = VelocityTracker.obtain().apply {
-                            addMovement(event)
-                        }
-                        val edgeExclusionPx = 10f * density
-                        val screenWidth = context.resources.displayMetrics.widthPixels
-                        if (startX < edgeExclusionPx || startX > (screenWidth - edgeExclusionPx)) {
-                            return@setOnTouchListener false
-                        }
-                        true
-                    }
-                    MotionEvent.ACTION_MOVE -> {
-                        velocityTracker?.addMovement(event)
-                        val deltaX = kotlin.math.abs(event.rawX - startX)
-                        val deltaY = event.rawY - startY
-                        velocityTracker?.computeCurrentVelocity(1000)
-                        val yVelocity = velocityTracker?.yVelocity ?: 0f
-
-                        // LineageOS & Good Lock QuickStar horizontal status bar scrub for brightness
-                        val isHorizontalScrub = deltaX > (22f * density) && deltaX > (kotlin.math.abs(deltaY) * 1.75f)
-                        if (!triggered && (isBrightnessScrubbing || isHorizontalScrub) && onBrightnessSwipe != null) {
-                            isBrightnessScrubbing = true
-                            val screenWidth = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
-                            val brightnessRatio = (event.rawX / screenWidth.toFloat()).coerceIn(0.04f, 1.0f)
-                            val brightnessLevel = (brightnessRatio * 255).toInt()
-                            val step = brightnessLevel / 20
-                            if (step != lastBrightnessStep) {
-                                lastBrightnessStep = step
-                                v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                            }
-                            onBrightnessSwipe(brightnessLevel)
-                            return@setOnTouchListener true
-                        }
-
-                        val isFlingDown = !isBrightnessScrubbing && yVelocity > (750f * density) && deltaY > (8f * density) && deltaY > deltaX
-                        val isStandardPull = !isBrightnessScrubbing && deltaY > dragThreshold && deltaY > deltaX * 1.05f
-
-                        // Fluid pull trigger: downward fling or standard downward gesture (> 46 degrees)
-                        if (!triggered && (isFlingDown || isStandardPull)) {
-                            triggered = true
-                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                            val screenWidth = context.resources.displayMetrics.widthPixels.coerceAtLeast(1)
-                            val ratio = startX / screenWidth.toFloat()
-                            val mode = splitGestureMode()
-
-                            val isCutoutDeadband = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
-                                val cutout = v.rootWindowInsets?.displayCutout
-                                val topRect = cutout?.boundingRectTop
-                                if (topRect != null && !topRect.isEmpty) {
-                                    val d = context.resources.displayMetrics.density
-                                    startX >= (topRect.left - 12 * d) && startX <= (topRect.right + 12 * d)
-                                } else false
-                            } else false
-
-                            val expandQs = when {
-                                mode == SplitGestureMode.ALWAYS_NOTIFICATIONS -> false
-                                mode == SplitGestureMode.ALWAYS_QUICK_SETTINGS -> true
-                                mode.isTogether -> false
-                                isCutoutDeadband -> false
-                                mode == SplitGestureMode.SEPARATE_30_70 -> ratio < 0.30f
-                                mode == SplitGestureMode.SEPARATE_50_50 -> ratio > 0.50f
-                                mode == SplitGestureMode.SEPARATE_70_30 -> ratio > 0.70f
-                                else -> false
-                            }
-                            onSwipeDown(expandQs)
-                        }
-                        true
-                    }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        triggered = false
-                        isBrightnessScrubbing = false
-                        lastBrightnessStep = -1
-                        velocityTracker?.recycle()
-                        velocityTracker = null
-                        true
-                    }
-                    else -> false
-                }
+                // Let a gesture that began before the shade opened finish; ignore new ones.
+                if (event.actionMasked == MotionEvent.ACTION_DOWN && isShadeOpen()) return@setOnTouchListener false
+                detector.onTouch(v, event)
             }
         }
         overlayView = view
         try {
             windowManager.addView(view, params)
         } catch (_: Exception) {}
+    }
+
+    /** While the shade is open the strip must not swallow touches meant for the shade's top edge. */
+    fun setTouchable(touchable: Boolean) {
+        val view = overlayView ?: return
+        val newFlags = if (touchable) {
+            params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        } else {
+            params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        if (newFlags == params.flags) return
+        params.flags = newFlags
+        try { windowManager?.updateViewLayout(view, params) } catch (_: Exception) {}
     }
 
     fun detach() {

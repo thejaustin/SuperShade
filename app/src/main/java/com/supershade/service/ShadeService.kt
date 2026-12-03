@@ -83,6 +83,8 @@ class ShadeService : Service() {
             isShadeOpen = { shadeViewModel.state.value.isOpen },
             splitGestureMode = { currentSplitMode },
             onSwipeDown = { expandQs -> shadeViewModel.open(expandQs) },
+            onPull = { d -> shadeViewModel.pullDrag(d) },
+            onRelease = { d, v -> shadeViewModel.pullRelease(d, v) },
             onBrightnessSwipe = { brightness ->
                 scope.launch(Dispatchers.IO) {
                     brightnessRepo.set(brightness)
@@ -131,6 +133,15 @@ class ShadeService : Service() {
             .onEach { isOpen ->
                 if (isOpen) windowManager.show() else windowManager.hide()
             }
+            .launchIn(scope)
+
+        // The strip stays touchable until any in-flight pull has finished, then steps aside
+        // so the open shade's top edge gets its touches.
+        combine(shadeViewModel.state.map { it.isOpen }, shadeViewModel.pull) { isOpen, pull ->
+            !(isOpen && pull is com.supershade.viewmodel.ShadePull.Idle)
+        }
+            .distinctUntilChanged()
+            .onEach { touchable -> gestureOverlay?.setTouchable(touchable) }
             .launchIn(scope)
 
         // Start the Shizuku UserService so tile-click and status-bar commands work.

@@ -1121,7 +1121,6 @@ class HeadsUpOverlay(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
-                                else -> {}
                             }
                             AudioOutputChip(
                                 packageName = media.packageName,

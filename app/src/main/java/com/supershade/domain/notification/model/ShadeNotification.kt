@@ -61,8 +61,8 @@ fun StatusBarNotification.toShadeNotification(category: ShadeCategory): ShadeNot
     val isProgressIndeterminate = extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
 
     // BigPictureStyle image — scale down to cap memory at ~512px wide
-    val rawPicture = (extras.get(Notification.EXTRA_PICTURE) as? android.graphics.Bitmap)
-        ?: (extras.get(Notification.EXTRA_PICTURE_ICON) as? android.graphics.Bitmap)
+    val rawPicture = extras.bitmapOrNull(Notification.EXTRA_PICTURE)
+        ?: extras.bitmapOrNull(Notification.EXTRA_PICTURE_ICON)
     val picture = rawPicture?.let { bmp ->
         val maxW = 512
         if (bmp.width > maxW) {
@@ -112,3 +112,14 @@ fun StatusBarNotification.toShadeNotification(category: ShadeCategory): ShadeNot
         isVipAlert = com.supershade.domain.notification.OtpDetector.isVipAlert(rawTitle, rawText, rawSubText),
     )
 }
+
+/** Typed bitmap read; the untyped Bundle.get is deprecated. EXTRA_PICTURE_ICON may hold an Icon, which is skipped. */
+private fun android.os.Bundle.bitmapOrNull(key: String): android.graphics.Bitmap? =
+    try {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getParcelable(key, android.graphics.Bitmap::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            getParcelable(key) as? android.graphics.Bitmap
+        }
+    } catch (_: Exception) { null }

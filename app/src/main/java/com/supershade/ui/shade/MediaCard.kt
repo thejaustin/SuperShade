@@ -2010,7 +2010,7 @@ fun PureMaterialMediaCard(
                     if (!isSeeking) seekPreview = media.position.toFloat()
                 }
 
-                Slider(
+                com.supershade.ui.components.StateSlider(
                     value = if (isSeeking) seekPreview else media.position.toFloat().coerceIn(0f, media.duration.toFloat()),
                     onValueChange = {
                         seekPreview = it

@@ -1,5 +1,6 @@
 package com.supershade.ui.shade
 
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.animateContentSize
@@ -475,7 +476,6 @@ fun NotificationFeedSearchBar(
         is ShadeTheme.Pixel, is ShadeTheme.PureMaterial -> RoundedCornerShape(50)
         is ShadeTheme.Cyberpunk -> ChamferedCornerShape(8.dp)
         is ShadeTheme.Nothing -> RoundedCornerShape(8.dp)
-        else -> shapes.card
     }
 
     val searchBorder = when (theme) {
@@ -541,10 +541,21 @@ fun NotificationFeedSearchBar(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     )
                 }
+                // State-based text field (the String overload is deprecated); kept in sync with query.
+                val searchState = androidx.compose.foundation.text.input.rememberTextFieldState(query)
+                val latestOnQueryChange by androidx.compose.runtime.rememberUpdatedState(onQueryChange)
+                androidx.compose.runtime.LaunchedEffect(searchState) {
+                    androidx.compose.runtime.snapshotFlow { searchState.text.toString() }
+                        .collect { if (it != query) latestOnQueryChange(it) }
+                }
+                androidx.compose.runtime.LaunchedEffect(query) {
+                    if (searchState.text.toString() != query) {
+                        searchState.setTextAndPlaceCursorAtEnd(query)
+                    }
+                }
                 BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
-                    singleLine = true,
+                    state = searchState,
+                    lineLimits = androidx.compose.foundation.text.input.TextFieldLineLimits.SingleLine,
                     textStyle = (if (theme is ShadeTheme.Cyberpunk || theme is ShadeTheme.Nothing) {
                         MaterialTheme.typography.bodyMedium.copy(
                             fontFamily = FontFamily.Monospace,

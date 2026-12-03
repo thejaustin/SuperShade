@@ -85,7 +85,7 @@ class ShadeWindowManager(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 val display = context.display
-                val maxRate = display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 120f
+                val maxRate = display.supportedModes?.maxOfOrNull { it.refreshRate } ?: 120f
                 preferredRefreshRate = maxRate.coerceAtLeast(60f)
             } catch (_: Throwable) {
                 preferredRefreshRate = 120f
@@ -126,7 +126,6 @@ class ShadeWindowManager(
                     BackdropTheme.LIQUID_GLASS -> (24 * density).toInt().coerceIn(60, 95)
                     BackdropTheme.FROSTED_GLASS -> (28 * density).toInt().coerceIn(75, 115)
                     BackdropTheme.BLURRY -> (45 * density).toInt().coerceIn(120, 160)
-                    else -> ((15f + (opacity * 34f)) * density).toInt().coerceIn(35, 160)
                 }
                 params.blurBehindRadius = targetRadius
             }

@@ -64,7 +64,7 @@ class GestureOverlay(
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             try {
                 val display = context.display
-                val maxRate = display?.supportedModes?.maxOfOrNull { it.refreshRate } ?: 120f
+                val maxRate = display.supportedModes?.maxOfOrNull { it.refreshRate } ?: 120f
                 preferredRefreshRate = maxRate.coerceAtLeast(60f)
             } catch (_: Throwable) {
                 preferredRefreshRate = 120f

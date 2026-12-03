@@ -267,7 +267,6 @@ fun GroupedNotificationCard(
             is ShadeTheme.Pixel -> RoundedCornerShape(26.dp)
             is ShadeTheme.PureMaterial -> RoundedCornerShape(24.dp)
             is ShadeTheme.OneUI -> RoundedCornerShape(24.dp)
-            else -> shapes.card
         }
 
         val dynamicCardShape = if (isSwiping && dragProgress > 0.05f && baseThemeShape is RoundedCornerShape) {

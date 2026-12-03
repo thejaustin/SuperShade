@@ -39,6 +39,17 @@ object WifiNames {
         return fromShell(governor).also { shellSsid = it }
     }
 
+    /** Link details (frequency, speed, RSSI) for the active Wi-Fi network, if any. */
+    fun currentInfo(context: Context): WifiInfo? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val cm = context.getSystemService(ConnectivityManager::class.java)
+            cm?.getNetworkCapabilities(cm.activeNetwork)?.transportInfo as? WifiInfo
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(WifiManager::class.java)?.connectionInfo
+        }
+    } catch (_: Exception) { null }
+
     private fun fromApi(context: Context): String? {
         val raw = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

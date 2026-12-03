@@ -575,7 +575,10 @@ fun WhatsNewSheet(
 ) {
     val context = LocalContext.current
     val haptics = LocalSuperHaptics.current ?: remember(context) { SuperHaptics(context) }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = androidx.compose.material3.rememberBottomSheetState(
+        initialValue = androidx.compose.material3.SheetValue.Hidden,
+        enabledValues = setOf(androidx.compose.material3.SheetValue.Hidden, androidx.compose.material3.SheetValue.Expanded),
+    )
     val scope = rememberCoroutineScope()
 
     val cleanCurrent = BuildConfig.VERSION_NAME.removeSuffix("-debug").removePrefix("v").trim()

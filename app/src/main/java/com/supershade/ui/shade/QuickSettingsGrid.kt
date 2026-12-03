@@ -142,7 +142,7 @@ fun QuickSettingsGrid(
     val hotspotTile = if (showOneUiIslandCards) tiles.firstOrNull { it.id == "hotspot" || it.id.contains("tether") } else null
     val hasCluster = wifiTile != null && btTile != null
 
-    val clusterIds = if (hasCluster) setOfNotNull(wifiTile?.id, btTile?.id, airplaneTile?.id, hotspotTile?.id) else emptySet()
+    val clusterIds = if (hasCluster) setOfNotNull(wifiTile.id, btTile.id, airplaneTile?.id, hotspotTile?.id) else emptySet()
     val displayedTiles = when {
         isEditing  -> tiles.filter { it.id !in clusterIds }
         hasCluster -> tiles.filter { it.id !in clusterIds }.take(colCount * 2)

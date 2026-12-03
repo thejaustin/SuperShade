@@ -311,7 +311,7 @@ internal fun FeedbackSettingsPage(settings: ShadeSettings = koinInject()) {
 
     var dragOpacity by remember(opacity) { mutableFloatStateOf(opacity) }
     SettingsCard(title = "Popup opacity", subtitle = "${(dragOpacity * 100).toInt()}%") {
-        Slider(
+        com.supershade.ui.components.StateSlider(
             value = dragOpacity,
             onValueChange = {
                 val step = (it * 20).toInt()

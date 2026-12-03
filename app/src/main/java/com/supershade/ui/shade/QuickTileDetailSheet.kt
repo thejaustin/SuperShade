@@ -414,7 +414,7 @@ private fun FlashlightDetailContent(
                     )
                 }
 
-                Slider(
+                com.supershade.ui.components.StateSlider(
                     value = torchLevel.toFloat(),
                     onValueChange = {
                         val newLevel = it.toInt()

@@ -139,7 +139,7 @@ class SuperShadeAccessibilityService : AccessibilityService() {
                     val insets = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(
                         android.view.WindowInsets.Type.statusBars()
                     )
-                    val top = insets?.top ?: 0
+                    val top = insets.top
                     if (top > 0) return@run top + extra
                 } catch (_: Throwable) {}
             }
@@ -341,6 +341,7 @@ class SuperShadeAccessibilityService : AccessibilityService() {
         return super.onKeyEvent(event)
     }
 
+    @Deprecated("Superseded by onGesture(AccessibilityGestureEvent) on API 30+; kept for API 29.")
     @Suppress("DEPRECATION")
     override fun onGesture(gestureId: Int): Boolean {
         if (shadeViewModel.state.value.isOpen) {

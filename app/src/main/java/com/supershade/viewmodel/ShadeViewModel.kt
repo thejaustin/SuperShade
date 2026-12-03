@@ -437,7 +437,7 @@ class ShadeViewModel(
             id.contains("wifi") || id.contains("internet") -> {
                 val wm = context.getSystemService(WifiManager::class.java)
                 val cm = context.getSystemService(ConnectivityManager::class.java)
-                val info = try { wm?.connectionInfo } catch (_: Exception) { null }
+                val info = com.supershade.util.WifiNames.currentInfo(context)
                 val ssid = com.supershade.util.WifiNames.current(context, governor)
                     ?: if (tile.isActive) "Connected Wi-Fi" else "Wi-Fi Disconnected"
                 // The shell lookup may still be running; fill the name in when it lands.

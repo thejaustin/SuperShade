@@ -514,7 +514,7 @@ class SuperHaptics(context: Context) {
         return try {
             view.performHapticFeedback(
                 constant,
-                HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING or HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+                HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
             )
         } catch (_: Exception) {
             false

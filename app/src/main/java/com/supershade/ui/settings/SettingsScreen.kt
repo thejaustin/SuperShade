@@ -2355,7 +2355,7 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),
                         )
-                        Slider(
+                        com.supershade.ui.components.StateSlider(
                             value = currentDisplayOpacity,
                             onValueChange = { newValue ->
                                 isDraggingSlider = true
@@ -2441,7 +2441,7 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            Slider(
+                            com.supershade.ui.components.StateSlider(
                                 value = monetAccentStrength,
                                 onValueChange = { newVal ->
                                     haptics?.sliderTick()

@@ -3,6 +3,7 @@ package com.supershade.haptics
 import android.content.Context
 import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -20,6 +21,11 @@ import java.util.regex.Pattern
  * Android 11-16 Composition primitives and graceful degradation for all devices.
  */
 class SuperHaptics(context: Context) {
+
+    companion object {
+        /** User's strength setting (0 = off). Set once at startup and on change; shared by all instances. */
+        @Volatile var strength: Float = 1f
+    }
 
     private val vibrator: Vibrator? = run {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -69,17 +75,17 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.35f, 0)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.95f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, sc(0.35f), 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, sc(0.95f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(18L)
+                play(18L)
             }
         } catch (_: Exception) {}
     }
@@ -96,17 +102,17 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.45f, 0)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.40f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, sc(0.45f), 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, sc(0.40f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(10L)
+                play(10L)
             }
         } catch (_: Exception) {}
     }
@@ -139,16 +145,16 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, scale, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_TICK, sc(scale), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(6L)
+                play(6L)
             }
         } catch (_: Exception) {}
     }
@@ -164,16 +170,16 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.70f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, sc(0.70f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(22L)
+                play(22L)
             }
         } catch (_: Exception) {}
     }
@@ -196,16 +202,16 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.65f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, sc(0.65f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(10L)
+                play(10L)
             }
         } catch (_: Exception) {}
     }
@@ -221,16 +227,16 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.75f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, sc(0.75f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(14L)
+                play(14L)
             }
         } catch (_: Exception) {}
     }
@@ -247,19 +253,19 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, if (expanded) 0.40f else 0.25f, 0)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, if (expanded) 0.85f else 0.70f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, sc(if (expanded) 0.40f else 0.25f), 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, sc(if (expanded) 0.85f else 0.70f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(22L)
+                play(22L)
             }
         } catch (_: Exception) {}
     }
@@ -275,17 +281,17 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.50f, 0)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f, 15)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, sc(0.50f), 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, sc(0.35f), 15)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(12L)
+                play(12L)
             }
         } catch (_: Exception) {}
     }
@@ -314,17 +320,17 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.80f, 0)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.60f, 65)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, sc(0.80f), 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, sc(0.60f), 65)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(longArrayOf(0, 15, 50, 15), -1)
+                play(VibrationEffect.createWaveform(longArrayOf(0, 15, 50, 15), -1))
             }
         } catch (_: Exception) {}
     }
@@ -340,9 +346,9 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.70f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, sc(0.70f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             lightTap()
@@ -373,17 +379,17 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.80f, 0)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.50f, 75)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, sc(0.80f), 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, sc(0.50f), 75)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_DOUBLE_CLICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(longArrayOf(0, 20, 40, 20), -1)
+                play(VibrationEffect.createWaveform(longArrayOf(0, 20, 40, 20), -1))
             }
         } catch (_: Exception) {}
     }
@@ -399,10 +405,10 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, 0.70f, 0)
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, 0.40f, 20)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_CLICK, sc(0.70f), 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_FALL, sc(0.40f), 20)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             tileToggleOn()
@@ -420,16 +426,16 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.35f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, sc(0.35f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(8L)
+                play(8L)
             }
         } catch (_: Exception) {}
     }
@@ -446,16 +452,16 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, 0.40f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, sc(0.40f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                vibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
+                play(VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK))
             } else {
                 @Suppress("DEPRECATION")
-                vibrator?.vibrate(6L)
+                play(6L)
             }
         } catch (_: Exception) {}
     }
@@ -471,9 +477,9 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, 0.60f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_QUICK_RISE, sc(0.60f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             lightTap()
@@ -492,9 +498,9 @@ class SuperHaptics(context: Context) {
             }
             if (supportsComposition && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val effect = VibrationEffect.startComposition()
-                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, 0.65f, 0)
+                    .addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, sc(0.65f), 0)
                     .compose()
-                vibrator?.vibrate(effect)
+                play(effect)
                 return
             }
             heavyClick()
@@ -515,16 +521,35 @@ class SuperHaptics(context: Context) {
         }
     }
 
-    private fun hasVibrator(): Boolean = vibrator?.hasVibrator() == true
+    private fun hasVibrator(): Boolean = strength > 0f && vibrator?.hasVibrator() == true
+
+    // Play as touch feedback so effects follow the system "touch vibration" intensity
+    // (and switch off with it), the same way system UI haptics behave.
+    private val touchAttributes: VibrationAttributes? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            VibrationAttributes.createForUsage(VibrationAttributes.USAGE_TOUCH)
+        } else null
+
+    private fun play(effect: VibrationEffect) {
+        val v = vibrator ?: return
+        val attrs = touchAttributes
+        if (attrs != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) v.vibrate(effect, attrs) else v.vibrate(effect)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun play(millis: Long) { vibrator?.vibrate(millis) }
+
+    /** Scale a primitive's intensity by the user's strength setting. */
+    private fun sc(intensity: Float): Float = (intensity * strength).coerceIn(0.05f, 1f)
 
     // =========================================================================
     // Samsung Reflection Bridge
     // =========================================================================
 
     private fun playSamsungEffect(type: Int, scale: Float = 1.0f): Boolean {
-        val effect = SamsungHapticBridge.createWaveform(type, scale) ?: return false
+        val effect = SamsungHapticBridge.createWaveform(type, (scale * strength).coerceIn(0.05f, 1.5f)) ?: return false
         return try {
-            vibrator?.vibrate(effect)
+            play(effect)
             true
         } catch (_: Exception) {
             false

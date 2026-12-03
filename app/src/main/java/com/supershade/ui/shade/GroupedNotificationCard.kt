@@ -365,8 +365,14 @@ fun GroupedNotificationCard(
                     .combinedClickable(
                         interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                         indication = LocalIndication.current,
-                        onClick = { expanded = !expanded },
-                        onLongClick = { showSettingsMenu = true },
+                        onClick = {
+                            if (expanded) haptics.sheetSnap(expanded = false) else haptics.sheetSnap(expanded = true)
+                            expanded = !expanded
+                        },
+                        onLongClick = {
+                            haptics.heavyClick()
+                            showSettingsMenu = true
+                        },
                     ),
             ) {
                 val hPadding = if (compact) 10.dp else 14.dp
@@ -543,6 +549,7 @@ fun GroupedNotificationCard(
                                     if (expanded) {
                                         IconButton(
                                             onClick = {
+                                                haptics.notificationDismissCommit()
                                                 onDismissGroup()
                                             },
                                             modifier = Modifier.size(if (compact) 28.dp else 36.dp),
@@ -666,6 +673,7 @@ fun GroupedNotificationCard(
                                 Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
                             },
                             onClick = {
+                                haptics.lightTap()
                                 showSettingsMenu = false
                                 try {
                                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -684,6 +692,7 @@ fun GroupedNotificationCard(
                                     Icon(Icons.Default.NotificationsOff, contentDescription = null, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
+                                    haptics.actionSuccess()
                                     showSettingsMenu = false
                                     onHideChannel(group.packageName, channelId)
                                 },
@@ -694,6 +703,7 @@ fun GroupedNotificationCard(
                                     Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
+                                    haptics.lightTap()
                                     showSettingsMenu = false
                                     try {
                                         val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
@@ -712,6 +722,7 @@ fun GroupedNotificationCard(
                                     Icon(Icons.Default.NotificationsOff, contentDescription = null, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
+                                    haptics.actionSuccess()
                                     showSettingsMenu = false
                                     onHideChannel(group.packageName, "default")
                                 },
@@ -729,6 +740,7 @@ fun GroupedNotificationCard(
                                     Icon(Icons.Default.Snooze, contentDescription = null, modifier = Modifier.size(20.dp))
                                 },
                                 onClick = {
+                                    haptics.actionSuccess()
                                     group.notifications.forEach { onSnooze(it.key, delayMs) }
                                     showSettingsMenu = false
                                 },
@@ -805,6 +817,7 @@ fun GroupedNotificationCard(
                                     }
                                     Surface(
                                         onClick = {
+                                            haptics.lightTap()
                                             if (channelId.isNotBlank()) {
                                                 try {
                                                     val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {

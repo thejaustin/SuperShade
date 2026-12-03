@@ -23,6 +23,8 @@ data class DismissedNotificationRecord(
     val category: ShadeCategory = ShadeCategory.All,
     val isClearable: Boolean = true,
     val channelId: String? = null,
+    /** NotificationListenerService.REASON_* code, or 0 when unknown. */
+    val removalReason: Int = 0,
 )
 
 data class SnoozeRecord(
@@ -253,7 +255,7 @@ class NotificationRepository(
         }
     }
 
-    fun onNotificationRemoved(key: String) {
+    fun onNotificationRemoved(key: String, reason: Int = 0) {
         activeSbns.remove(key)
         if (_voiceRecorderNotification.value?.key == key) {
             _voiceRecorderNotification.value = null
@@ -270,6 +272,7 @@ class NotificationRepository(
                 category = removed.category,
                 isClearable = removed.isClearable,
                 channelId = removed.channelId,
+                removalReason = reason,
             )
             _dismissedHistory.update { current ->
                 (listOf(record) + current.filter { it.key != key }).take(60)
@@ -292,8 +295,12 @@ class NotificationRepository(
                 if (isFast) NotificationInteractionType.FAST_DISMISS else NotificationInteractionType.DISMISS,
             )
         }
-        canceller?.invoke(key)
-        onNotificationRemoved(key)
+        val cancel = canceller
+        if (cancel == null) {
+            android.util.Log.w("SuperShade/Repo", "Dismiss of $key while the notification listener is disconnected")
+        }
+        cancel?.invoke(key)
+        onNotificationRemoved(key, android.service.notification.NotificationListenerService.REASON_CANCEL)
     }
 
     fun cancelAll() {

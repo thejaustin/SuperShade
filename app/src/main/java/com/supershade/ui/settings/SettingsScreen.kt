@@ -105,6 +105,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -238,6 +239,13 @@ fun SettingsScreen(
 
     val shapeScheme = remember(tileShape) { ShadeShapeScheme.fromTileShape(tileShape) }
 
+    // Settings are a hub of pages (like ShizukuPlus) instead of one endless scroll.
+    var page by rememberSaveable { mutableStateOf(SettingsPage.HOME) }
+    androidx.activity.compose.BackHandler(enabled = page != SettingsPage.HOME) {
+        page = SettingsPage.HOME
+    }
+    val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
+
     CompositionLocalProvider(
         LocalBackdropTheme provides backdropTheme,
         LocalCardBorderWidth provides cardBorderWidth,
@@ -246,11 +254,16 @@ fun SettingsScreen(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(pageScroll)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
 
+        if (page != SettingsPage.HOME) {
+            SettingsPageHeader(page = page, onBack = { haptics?.lightTap(); page = SettingsPage.HOME })
+        }
+
+        if (page == SettingsPage.HOME) {
         // =======================================================================
         // 1. HERO HEADER CARD
         // =======================================================================
@@ -447,6 +460,13 @@ fun SettingsScreen(
             )
         }
 
+        SettingsHub(
+            activeServiceCount = activeServiceCount,
+            onOpen = { page = it },
+        )
+        }
+
+        if (page == SettingsPage.SETUP) {
         // =======================================================================
         // 3. SYSTEM INTEGRATION & PERMISSIONS HUB
         // =======================================================================
@@ -599,6 +619,10 @@ fun SettingsScreen(
             }
         }
 
+        }
+
+        if (page == SettingsPage.GESTURES) {
+            OneHandOperationCard()
         // =======================================================================
         // 4. GESTURES & CONTROLS
         // =======================================================================
@@ -1092,51 +1116,6 @@ fun SettingsScreen(
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.20f))
 
-                // Haptic feedback info row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Vibration,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Tactile Haptic Feedback",
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        )
-                        Text(
-                            text = "Mechanical clock tick feedback on crossing pull threshold",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
-                    ) {
-                        Text(
-                            text = "Active",
-                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.20f))
 
                 // Block system shade toggle
                 Row(
@@ -1180,6 +1159,9 @@ fun SettingsScreen(
             }
         }
 
+        }
+
+        if (page == SettingsPage.APPEARANCE) {
         // =======================================================================
         // 5. APPEARANCE & THEMING
         // =======================================================================
@@ -2508,6 +2490,9 @@ fun SettingsScreen(
             }
         }
 
+        }
+
+        if (page == SettingsPage.TILES) {
         // =======================================================================
         // 6. QUICK TILES & GRID CUSTOMIZATION
         // =======================================================================
@@ -2808,6 +2793,9 @@ fun SettingsScreen(
                 }
             }
         }
+        }
+
+        if (page == SettingsPage.NOTIFICATIONS) {
         // =======================================================================
         // 6. NOTIFICATIONS
         // =======================================================================
@@ -3334,6 +3322,9 @@ fun SettingsScreen(
             }
         }
 
+        }
+
+        if (page == SettingsPage.ABOUT) {
         // =======================================================================
         // 7. ABOUT & UPDATES
         // =======================================================================
@@ -3527,6 +3518,11 @@ fun SettingsScreen(
             }
         }
 
+        }
+
+        if (page == SettingsPage.FEEDBACK) {
+            FeedbackSettingsPage()
+        }
         Spacer(Modifier.height(16.dp))
     }
 }

@@ -250,8 +250,7 @@ class SuperShadeAccessibilityService : AccessibilityService() {
                     if (isSystemShadeVisible) {
                         lastShadeOpenTimeMs = now
                         android.util.Log.d("SuperShadeA11y", "Intercepted native NotificationShade window expansion")
-                        scope.launch { governor.runShell("cmd", "statusbar", "collapse") }
-                        openSuperShade(expandQs = false)
+                        redirectSystemShade()
                     }
                 } catch (t: Throwable) {}
             }
@@ -282,8 +281,11 @@ class SuperShadeAccessibilityService : AccessibilityService() {
                     cls == "com.android.systemui.shade.SecNotificationPanelViewController"
 
                 if (isExactShadeController && !shadeViewModel.state.value.isOpen) {
+                    val now = System.currentTimeMillis()
+                    if (now - lastShadeOpenTimeMs < 2000L) return
+                    lastShadeOpenTimeMs = now
                     android.util.Log.d("SuperShadeA11y", "Intercepted exact shade controller: $cls")
-                    openSuperShade(expandQs = false)
+                    redirectSystemShade()
                 }
             }
 
@@ -353,6 +355,19 @@ class SuperShadeAccessibilityService : AccessibilityService() {
             }
         }
         return super.onGesture(gestureId)
+    }
+
+    /**
+     * The system panel was opened by something other than our strip (One Hand Operation+,
+     * Bixby, another app calling StatusBarManager). Close it immediately and open SuperShade.
+     * The accessibility dismiss action runs in-process, so it lands much sooner than
+     * spawning `cmd statusbar collapse` through Shizuku; the shell collapse stays as backup.
+     */
+    private fun redirectSystemShade() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try { performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE) } catch (_: Exception) {}
+        }
+        openSuperShade(expandQs = false)
     }
 
     private fun openSuperShade(expandQs: Boolean = false) {

@@ -20,6 +20,13 @@ import org.koin.dsl.module
 val appModule = module {
     single { SuperHaptics(androidContext()) }
     single { ShadeSettings(androidContext()) }
+    single {
+        val governor: StatusBarGovernor = get()
+        val pkg = androidContext().packageName
+        com.supershade.integration.OhoBridge(androidContext()) {
+            governor.runShellBlocking("pm", "grant", pkg, "android.permission.WRITE_SECURE_SETTINGS")
+        }
+    }
     single { ShizukuPlusConnector(androidContext()) }
     single { StatusBarGovernor(androidContext(), get()) }
     single { com.supershade.domain.notification.AdaptivePriorityLoop(androidContext()) }

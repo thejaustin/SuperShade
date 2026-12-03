@@ -37,3 +37,6 @@
 
 # Keep all Koin module declarations
 -keep class com.supershade.di.** { *; }
+
+# Samsung GTS RemoteCallback stand-in: One Hand Operation+ looks it up by this exact name.
+-keep class com.samsung.android.gtscell.RemoteCallback { *; }

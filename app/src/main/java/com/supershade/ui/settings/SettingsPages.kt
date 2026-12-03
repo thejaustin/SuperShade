@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -355,42 +356,61 @@ private fun PopupSwatch(style: PopupStyle) {
 }
 
 /**
- * Good Lock One Hand Operation+ guide. OHO+'s own "Notification panel" / "Quick panel"
- * actions open the system panel, which SuperShade can only catch after it starts to open.
- * Pointing the gesture at SuperShade's shortcuts is instant and picks the right panel.
+ * Good Lock One Hand Operation+. With the switch on, SuperShade rewrites OHO+'s
+ * "Notification panel" / "Quick panel" gestures to its own shortcuts while it is running and
+ * puts them back when it is turned off (see [com.supershade.integration.OhoBridge]).
  */
 @Composable
 internal fun OneHandOperationCard() {
     val context = LocalContext.current
-    val installed = remember {
-        try {
-            context.packageManager.getPackageInfo("com.samsung.android.sidegesturepad", 0); true
-        } catch (_: Exception) { false }
-    }
-    if (!installed) return
+    val settings: ShadeSettings = koinInject()
+    val oho: com.supershade.integration.OhoBridge = koinInject()
+    if (!remember { oho.isInstalled }) return
+    val scope = rememberCoroutineScope()
+    val auto by settings.ohoAutoLink.collectAsState(initial = true)
+    val status by oho.state.collectAsState()
+
     SettingsCard(
         title = "One Hand Operation+",
         subtitle = "Open SuperShade from your side gestures.",
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Icon(Icons.Default.PanTool, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Use SuperShade for panel gestures", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Best: in One Hand Operation+, set the gesture's action to App shortcut, then pick " +
-                        "SuperShade Notifications or SuperShade Quick Settings. It opens instantly and goes to the right panel.",
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Text(
-                    "Already using Notification panel or Quick panel? SuperShade catches the system panel and swaps " +
-                        "itself in, with a brief flash. This needs the accessibility service, and Block native system " +
-                        "shade turned off (blocking stops the system panel from opening at all, so there's nothing to catch).",
+                    "Gestures set to Notification panel or Quick panel open SuperShade while it's on, " +
+                        "and go back to the system panel when you turn SuperShade off.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            Switch(checked = auto, onCheckedChange = { v -> scope.launch { settings.setOhoAutoLink(v) } })
         }
+        val line = when (val st = status) {
+            is com.supershade.integration.OhoBridge.Status.Linked ->
+                if (st.count == 1) "1 gesture opens SuperShade." else "${st.count} gestures open SuperShade."
+            is com.supershade.integration.OhoBridge.Status.NothingToLink -> st.reason + "."
+            com.supershade.integration.OhoBridge.Status.NoPermission ->
+                "Needs Shizuku once, to let SuperShade change One Hand Operation+ settings."
+            is com.supershade.integration.OhoBridge.Status.Failed -> "Couldn't update One Hand Operation+: ${st.message}"
+            else -> null
+        }
+        if (auto && line != null) {
+            Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Text(
+            "You can also pick it by hand: set a gesture's action to App, then choose " +
+                "SuperShade Notifications or SuperShade Quick Settings.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         TextButton(onClick = {
-            val launch = context.packageManager.getLaunchIntentForPackage("com.samsung.android.sidegesturepad")
+            val launch = context.packageManager.getLaunchIntentForPackage(com.supershade.integration.OhoBridge.PACKAGE)
             if (launch != null) context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }) { Text("Open One Hand Operation+") }
     }

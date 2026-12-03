@@ -267,6 +267,7 @@ class ShadeSettings(private val context: Context) {
         private val SHOW_WIDE_CARDS_KEY = booleanPreferencesKey("show_wide_cards")
         private val SPLIT_GESTURE_MODE_KEY = stringPreferencesKey("split_gesture_mode")
         private val HAPTIC_STRENGTH_KEY = stringPreferencesKey("haptic_strength")
+        private val OHO_AUTO_LINK_KEY = booleanPreferencesKey("oho_auto_link")
         private val POPUP_STYLE_KEY = stringPreferencesKey("popup_style")
         private val POPUP_OPACITY_KEY = floatPreferencesKey("popup_opacity")
         private val TORCH_STRENGTH_LEVEL_KEY = intPreferencesKey("torch_strength_level")
@@ -709,6 +710,12 @@ class ShadeSettings(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs.remove(APP_CATEGORY_OVERRIDES_KEY)
         }
+    }
+
+    /** Point One Hand Operation+ panel gestures at SuperShade while it is on. */
+    val ohoAutoLink: Flow<Boolean> = context.dataStore.data.map { it[OHO_AUTO_LINK_KEY] ?: true }
+    suspend fun setOhoAutoLink(value: Boolean) {
+        context.dataStore.edit { it[OHO_AUTO_LINK_KEY] = value }
     }
 
     val hapticStrength: Flow<HapticStrength> = context.dataStore.data.map { HapticStrength.fromId(it[HAPTIC_STRENGTH_KEY]) }

@@ -28,6 +28,8 @@
         <package android:name="af.shizuku.plus.api" />
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="moe.shizuku.manager" />
+        <!-- Good Lock One Hand Operation+: gesture sync through its settings provider -->
+        <package android:name="com.samsung.android.sidegesturepad" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

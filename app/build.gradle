@@ -103,7 +103,7 @@ dependencies {
     implementation libs.coroutines.core
     implementation libs.coroutines.android
 
-    // Shizuku (to be swapped for Shizuku+-API once it is published)
+    // Shizuku+-API: works with Shizuku+, stock Shizuku and Sui
     implementation libs.shizuku.api
     implementation libs.shizuku.provider
 

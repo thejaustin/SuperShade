@@ -11,6 +11,7 @@ class SuperShadeApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         HiddenApiBypass.setHiddenApiExemptions("")
+        com.supershade.util.ClockFormat.init(this)
         startKoin {
             androidContext(this@SuperShadeApplication)
             modules(appModule)

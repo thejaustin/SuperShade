@@ -326,7 +326,7 @@ class TileRepository(
                     val am = context.getSystemService(AlarmManager::class.java)
                     val next = am?.nextAlarmClock
                     if (next != null)
-                        SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(next.triggerTime))
+                        com.supershade.util.ClockFormat.time(Date(next.triggerTime))
                     else null
                 }
                 key.contains("caffeinate") || key.contains("caffeine") -> {

@@ -1468,9 +1468,7 @@ private fun relativeTime(postTime: Long): String {
     return when {
         delta < 60_000L    -> "now"
         delta < 3_600_000L -> "${delta / 60_000}m ago"
-        delta < 86_400_000L -> java.text.SimpleDateFormat("h:mm a", java.util.Locale.getDefault())
-            .format(java.util.Date(postTime))
-        else -> java.text.SimpleDateFormat("EEE h:mm a", java.util.Locale.getDefault())
-            .format(java.util.Date(postTime))
+        delta < 86_400_000L -> com.supershade.util.ClockFormat.time(java.util.Date(postTime))
+        else -> com.supershade.util.ClockFormat.dayTime(java.util.Date(postTime))
     }
 }

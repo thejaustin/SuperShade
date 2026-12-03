@@ -264,9 +264,7 @@ class TileRepository(
                 key.contains("wifi") || key.contains("internet") -> {
                     val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? android.net.wifi.WifiManager
                     if (wm?.isWifiEnabled != true) return null
-                    @Suppress("DEPRECATION")
-                    val raw = wm.connectionInfo?.ssid?.trim('"')
-                    if (!raw.isNullOrBlank() && raw != "<unknown ssid>") raw else "Connected"
+                    com.supershade.util.WifiNames.current(context, governor) ?: "Connected"
                 }
                 key.contains("bt") || key.contains("bluetooth") -> {
                     val bm = context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager

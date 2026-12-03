@@ -438,10 +438,18 @@ class ShadeViewModel(
                 val wm = context.getSystemService(WifiManager::class.java)
                 val cm = context.getSystemService(ConnectivityManager::class.java)
                 val info = try { wm?.connectionInfo } catch (_: Exception) { null }
-                val rawSsid = info?.ssid?.trim('"')
-                val ssid = if (rawSsid == "<unknown ssid>" || rawSsid.isNullOrBlank()) {
-                    if (tile.isActive) "Connected Wi-Fi" else "Wi-Fi Disconnected"
-                } else rawSsid
+                val ssid = com.supershade.util.WifiNames.current(context, governor)
+                    ?: if (tile.isActive) "Connected Wi-Fi" else "Wi-Fi Disconnected"
+                // The shell lookup may still be running; fill the name in when it lands.
+                if (tile.isActive) viewModelScope.launch {
+                    val fresh = com.supershade.util.WifiNames.currentFresh(context, governor) ?: return@launch
+                    _state.update { st ->
+                        val d = st.activeTileDetail
+                        if (d?.type == TileDetailType.WIFI && d.wifiSsid != fresh) {
+                            st.copy(activeTileDetail = d.copy(subtitle = fresh, wifiSsid = fresh))
+                        } else st
+                    }
+                }
 
                 val freq = info?.frequency ?: 0
                 val band = when {

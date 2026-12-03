@@ -156,14 +156,10 @@ class ShadeViewModel(
                     packageName = voiceNote.packageName,
                     isRecording = true,
                     customPlayPauseAction = {
-                        try {
-                            playPauseAction?.pendingIntent?.send()
-                        } catch (_: Exception) {}
+                        com.supershade.util.PendingIntents.send(playPauseAction?.pendingIntent, what = "recorder play/pause")
                     },
                     customStopAction = {
-                        try {
-                            stopAction?.pendingIntent?.send()
-                        } catch (_: Exception) {}
+                        com.supershade.util.PendingIntents.send(stopAction?.pendingIntent, what = "recorder stop")
                     },
                 )
             } else {
@@ -748,9 +744,7 @@ class ShadeViewModel(
 
     fun launchNotification(notification: com.supershade.domain.notification.model.ShadeNotification) {
         notificationRepo.recordLaunch(notification)
-        try {
-            notification.contentIntent?.send()
-        } catch (_: Exception) {}
+        com.supershade.util.PendingIntents.openNotification(context, notification.contentIntent, notification.packageName)
         close()
     }
 

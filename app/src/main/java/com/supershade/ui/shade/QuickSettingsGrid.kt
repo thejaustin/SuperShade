@@ -89,6 +89,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
@@ -132,19 +133,19 @@ fun QuickSettingsGrid(
     val context = LocalContext.current
     val haptics = LocalSuperHaptics.current ?: remember(context) { SuperHaptics(context) }
     val colCount = tileColumns.count
-    val showOneUiIslandCards = !isEditing && isExpanded && showWideCards
+    // Wide connectivity cards show when expanded, and in edit mode too, so the editor
+    // looks like the result: they sit pinned on top and are not part of the drag grid.
+    val showOneUiIslandCards = showWideCards && (isExpanded || isEditing)
     val wifiTile = if (showOneUiIslandCards) tiles.firstOrNull { it.id == "wifi" || it.id == "internet" } else null
     val btTile   = if (showOneUiIslandCards) tiles.firstOrNull { it.id == "bt"   || it.id == "bluetooth" } else null
     val airplaneTile = if (showOneUiIslandCards) tiles.firstOrNull { it.id == "airplane" } else null
     val hotspotTile = if (showOneUiIslandCards) tiles.firstOrNull { it.id == "hotspot" || it.id.contains("tether") } else null
     val hasCluster = wifiTile != null && btTile != null
 
+    val clusterIds = if (hasCluster) setOfNotNull(wifiTile?.id, btTile?.id, airplaneTile?.id, hotspotTile?.id) else emptySet()
     val displayedTiles = when {
-        isEditing  -> tiles
-        hasCluster -> {
-            val clusterIds = setOfNotNull(wifiTile?.id, btTile?.id, airplaneTile?.id, hotspotTile?.id)
-            tiles.filter { it.id !in clusterIds }.take(colCount * 2)
-        }
+        isEditing  -> tiles.filter { it.id !in clusterIds }
+        hasCluster -> tiles.filter { it.id !in clusterIds }.take(colCount * 2)
         isExpanded -> tiles.take(colCount * 3)
         else       -> tiles.take(colCount)
     }
@@ -242,7 +243,15 @@ fun QuickSettingsGrid(
             }
 
             // ── Connectivity Cluster (Wi-Fi, BT, Hotspot, Airplane) ───────────
-            if (!isEditing && wifiTile != null && btTile != null) {
+            if (isEditing && hasCluster) {
+                Text(
+                    text = "Pinned as cards on top. Turn off Wide cards in settings to move them.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+            }
+            if (wifiTile != null && btTile != null) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -256,16 +265,18 @@ fun QuickSettingsGrid(
                             tile = wifiTile,
                             theme = theme,
                             tileShape = tileShape,
-                            onClick = { onTileClick(wifiTile) },
+                            onClick = { if (!isEditing) onTileClick(wifiTile) },
                             onLongClick = onTileLongClick?.let { cb -> { cb(wifiTile) } },
+                            onRemove = if (isEditing) { { onRemoveTile(wifiTile.id) } } else null,
                             modifier = Modifier.weight(1f),
                         )
                         ConnectivityWideCard(
                             tile = btTile,
                             theme = theme,
                             tileShape = tileShape,
-                            onClick = { onTileClick(btTile) },
+                            onClick = { if (!isEditing) onTileClick(btTile) },
                             onLongClick = onTileLongClick?.let { cb -> { cb(btTile) } },
+                            onRemove = if (isEditing) { { onRemoveTile(btTile.id) } } else null,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -280,16 +291,18 @@ fun QuickSettingsGrid(
                                 tile = airplaneTile,
                                 theme = theme,
                                 tileShape = tileShape,
-                                onClick = { onTileClick(airplaneTile) },
+                                onClick = { if (!isEditing) onTileClick(airplaneTile) },
                                 onLongClick = onTileLongClick?.let { cb -> { cb(airplaneTile) } },
+                            onRemove = if (isEditing) { { onRemoveTile(airplaneTile.id) } } else null,
                                 modifier = Modifier.weight(1f),
                             )
                             ConnectivityWideCard(
                                 tile = hotspotTile,
                                 theme = theme,
                                 tileShape = tileShape,
-                                onClick = { onTileClick(hotspotTile) },
+                                onClick = { if (!isEditing) onTileClick(hotspotTile) },
                                 onLongClick = onTileLongClick?.let { cb -> { cb(hotspotTile) } },
+                            onRemove = if (isEditing) { { onRemoveTile(hotspotTile.id) } } else null,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -303,8 +316,9 @@ fun QuickSettingsGrid(
                                 tile = secondary,
                                 theme = theme,
                                 tileShape = tileShape,
-                                onClick = { onTileClick(secondary) },
+                                onClick = { if (!isEditing) onTileClick(secondary) },
                                 onLongClick = onTileLongClick?.let { cb -> { cb(secondary) } },
+                            onRemove = if (isEditing) { { onRemoveTile(secondary.id) } } else null,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -321,7 +335,12 @@ fun QuickSettingsGrid(
                     tileSize = tileSize,
                     colCount = colCount,
                     haptics = haptics,
-                    onMoveTile = onMoveTile,
+                    // The drag grid holds a subset when cards are pinned; map back to full-list indices.
+                    onMoveTile = { from, to ->
+                        val fromIdx = tiles.indexOf(displayedTiles[from])
+                        val toIdx = tiles.indexOf(displayedTiles[to])
+                        if (fromIdx >= 0 && toIdx >= 0) onMoveTile(fromIdx, toIdx)
+                    },
                     onRemoveTile = onRemoveTile,
                 )
             } else {
@@ -688,8 +707,51 @@ private fun DraggableTileGrid(
     }
 }
 
+/** Wide card, plus a remove badge while editing. */
 @Composable
 private fun ConnectivityWideCard(
+    tile: TileDefinition,
+    theme: ShadeTheme,
+    tileShape: TileShape = TileShape.SQUIRCLE,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    if (onRemove == null) {
+        ConnectivityWideCardBody(tile, theme, tileShape, onClick, onLongClick, modifier)
+        return
+    }
+    val context = LocalContext.current
+    val haptics = LocalSuperHaptics.current ?: remember(context) { SuperHaptics(context) }
+    Box(modifier = modifier) {
+        ConnectivityWideCardBody(tile, theme, tileShape, onClick, null, Modifier.fillMaxWidth())
+        Surface(
+            onClick = {
+                haptics.tileToggleOff()
+                onRemove()
+            },
+            shape = RoundedCornerShape(50),
+            color = MaterialTheme.colorScheme.errorContainer,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 4.dp, y = (-4).dp)
+                .size(22.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Remove,
+                    contentDescription = "Remove ${tile.label}",
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier.size(14.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ConnectivityWideCardBody(
     tile: TileDefinition,
     theme: ShadeTheme,
     tileShape: TileShape = TileShape.SQUIRCLE,

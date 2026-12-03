@@ -6,12 +6,13 @@ plugins {
 }
 
 // Version can be overridden by CI via: -PversionCode=123 -PversionName=1.2.3
-def appVersionCode = project.findProperty("versionCode")?.toInteger() ?: 61
-def appVersionName = project.findProperty("versionName") ?: "1.9.36"
+def appVersionCode = project.findProperty("versionCode")?.toInteger() ?: 62
+def appVersionName = project.findProperty("versionName") ?: "2.0.0-alpha01"
 
 android {
     namespace 'com.supershade'
     compileSdk 36
+    buildToolsVersion '36.0.0'
 
     defaultConfig {
         applicationId "com.supershade"

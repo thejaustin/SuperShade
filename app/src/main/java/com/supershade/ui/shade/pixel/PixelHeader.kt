@@ -90,15 +90,15 @@ fun PixelHeader(
     val context = LocalContext.current
     val haptics = LocalSuperHaptics.current ?: remember(context) { SuperHaptics(context) }
 
-    var timeText by remember { mutableStateOf(SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())) }
-    var ampmText by remember { mutableStateOf(SimpleDateFormat("a", Locale.getDefault()).format(Date())) }
+    var timeText by remember { mutableStateOf(com.supershade.util.ClockFormat.hourMinute(Date())) }
+    var ampmText by remember { mutableStateOf(com.supershade.util.ClockFormat.amPm(Date())) }
     var dateText by remember { mutableStateOf(SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())) }
 
     LaunchedEffect(Unit) {
         while (true) {
             val now = Date()
-            timeText = SimpleDateFormat("h:mm", Locale.getDefault()).format(now)
-            ampmText = SimpleDateFormat("a", Locale.getDefault()).format(now)
+            timeText = com.supershade.util.ClockFormat.hourMinute(now)
+            ampmText = com.supershade.util.ClockFormat.amPm(now)
             dateText = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(now)
             delay(1000L)
         }

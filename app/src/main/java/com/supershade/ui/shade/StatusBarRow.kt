@@ -86,10 +86,10 @@ import java.util.Date
 import java.util.Locale
 
 private fun formatTime(): String =
-    SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())
+    com.supershade.util.ClockFormat.time(Date())
 
 private fun formatAMPM(): String =
-    SimpleDateFormat("a", Locale.getDefault()).format(Date())
+    com.supershade.util.ClockFormat.amPm(Date())
 
 private fun formatDate(): String =
     SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date())
@@ -386,8 +386,8 @@ fun StatusBarRow(
     val shapes = LocalShadeShapeScheme.current
     val shadeTheme = LocalShadeTheme.current
 
-    var time by remember { mutableStateOf(SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())) }
-    var ampm by remember { mutableStateOf(SimpleDateFormat("a", Locale.getDefault()).format(Date())) }
+    var time by remember { mutableStateOf(com.supershade.util.ClockFormat.hourMinute(Date())) }
+    var ampm by remember { mutableStateOf(com.supershade.util.ClockFormat.amPm(Date())) }
     var date by remember { mutableStateOf(formatDate()) }
 
     // Battery state derived from statusBar with hardware fallback
@@ -423,8 +423,8 @@ fun StatusBarRow(
             val now = System.currentTimeMillis()
             val delayMs = (60_000L - (now % 60_000L)).coerceIn(100L, 60_000L)
             delay(delayMs)
-            time = SimpleDateFormat("h:mm", Locale.getDefault()).format(Date())
-            ampm = SimpleDateFormat("a", Locale.getDefault()).format(Date())
+            time = com.supershade.util.ClockFormat.hourMinute(Date())
+            ampm = com.supershade.util.ClockFormat.amPm(Date())
             date = formatDate()
         }
     }

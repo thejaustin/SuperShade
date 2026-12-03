@@ -1,8 +1,7 @@
 plugins {
-    id 'com.android.application'
-    id 'org.jetbrains.kotlin.android'
-    id 'org.jetbrains.kotlin.plugin.compose'
-    id 'org.jetbrains.kotlin.plugin.serialization'
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 // Version can be overridden by CI via: -PversionCode=123 -PversionName=1.2.3
@@ -11,7 +10,9 @@ def appVersionName = project.findProperty("versionName") ?: "2.0.0-alpha01"
 
 android {
     namespace 'com.supershade'
-    compileSdk 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     buildToolsVersion '36.0.0'
 
     defaultConfig {
@@ -65,18 +66,9 @@ android {
         buildConfig true
     }
 
-    lint {
-        // Known crash: AGP 8.7.0 lint + Kotlin 2.x Analysis API incompatibility.
-        disable 'NullSafeMutableLiveData'
-    }
-
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
-    }
-
-    kotlinOptions {
-        jvmTarget = '21'
     }
 
     bundle {
@@ -85,60 +77,49 @@ android {
 }
 
 dependencies {
-    // Compose BOM
-    def composeBom = platform('androidx.compose:compose-bom:2026.02.00')
-    implementation composeBom
-    androidTestImplementation composeBom
+    implementation platform(libs.compose.bom)
+    androidTestImplementation platform(libs.compose.bom)
 
     // Compose UI
-    implementation 'androidx.compose.ui:ui'
-    implementation 'androidx.compose.ui:ui-graphics'
-    implementation 'androidx.compose.ui:ui-tooling-preview'
-    debugImplementation 'androidx.compose.ui:ui-tooling'
-    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+    implementation libs.compose.ui
+    implementation libs.compose.ui.graphics
+    implementation libs.compose.ui.tooling.preview
+    debugImplementation libs.compose.ui.tooling
+    debugImplementation libs.compose.ui.test.manifest
 
     // Material 3
-    implementation 'androidx.compose.material3:material3'
-    implementation 'androidx.compose.material:material-icons-extended'
-    implementation 'androidx.graphics:graphics-shapes:1.0.1'
+    implementation libs.compose.material3
+    implementation libs.compose.material.icons.extended
+    implementation libs.graphics.shapes
 
     // Activity + Lifecycle Compose
-    implementation 'androidx.activity:activity-compose:1.9.3'
-    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.9.0'
-    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.0'
-    implementation 'androidx.lifecycle:lifecycle-service:2.9.0'
-    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0'
+    implementation libs.activity.compose
+    implementation libs.lifecycle.runtime.ktx
+    implementation libs.lifecycle.runtime.compose
+    implementation libs.lifecycle.service
+    implementation libs.lifecycle.viewmodel.compose
 
     // Coroutines
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.1'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.1'
+    implementation libs.coroutines.core
+    implementation libs.coroutines.android
 
-    // Shizuku
-    implementation 'dev.rikka.shizuku:api:13.1.5'
-    implementation 'dev.rikka.shizuku:provider:13.1.5'
+    // Shizuku (to be swapped for Shizuku+-API once it is published)
+    implementation libs.shizuku.api
+    implementation libs.shizuku.provider
 
     // Koin
-    implementation 'io.insert-koin:koin-android:3.5.3'
-    implementation 'io.insert-koin:koin-androidx-compose:3.5.3'
+    implementation libs.koin.android
+    implementation libs.koin.androidx.compose
 
-    // DataStore
-    implementation 'androidx.datastore:datastore-preferences:1.1.1'
-
-    // Navigation Compose
-    implementation 'androidx.navigation:navigation-compose:2.8.5'
-
-    // Serialization (used by UpdateChecker for GitHub JSON)
-    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3'
-
-    // Palette (album art dominant color extraction)
-    implementation 'androidx.palette:palette-ktx:1.0.0'
-
-    // HiddenApiBypass
-    implementation 'org.lsposed.hiddenapibypass:hiddenapibypass:6.1'
+    implementation libs.datastore.preferences
+    implementation libs.navigation.compose
+    implementation libs.serialization.json // UpdateChecker parses GitHub JSON
+    implementation libs.palette.ktx        // album art dominant colour
+    implementation libs.hiddenapibypass
 
     // Testing
-    testImplementation 'junit:junit:4.13.2'
-    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
-    androidTestImplementation 'androidx.test.espresso:espresso-core:3.6.1'
-    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+    testImplementation libs.junit
+    androidTestImplementation libs.androidx.test.junit
+    androidTestImplementation libs.espresso.core
+    androidTestImplementation libs.compose.ui.test.junit4
 }

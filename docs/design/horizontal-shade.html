@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SuperShade Horizontal Shade</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design proposal for the app's owner, conclusion first, every claim checkable in the repo
+   IDEA a device design review: the phone itself is the exhibit, the spec sheet sits beside it
+   PICTURE a live phone mock-up switching between five shade concepts; the recommended one morphs icon to pill to card
+   COLOUR white ground, black ink, emerald #00a86b and pale pink #ffd6e0 as flat blocks; night #04140d
+   TYPE Schibsted Grotesk 800 for titles, Schibsted Grotesk for text
+   LAYOUT laptop: title band, tabs over phone + spec column; phone: title, tabs, phone, spec */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#04140d);--ink:light-dark(#0b0b0b,#eef6f1);--mute:light-dark(#4a524e,#a9bbb1);--em:#00a86b;--emd:light-dark(#007a4e,#3fd69a);--pk:light-dark(#ffd6e0,#3a1d26);--pki:light-dark(#5c1427,#ffd6e0);--line:light-dark(#0b0b0b22,#eef6f122);--panel:light-dark(#f4f7f5,#0b2219)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-weight:800;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,52px)}
+h2{font-size:clamp(26px,3vw,34px);margin-bottom:14px}
+h3{font-size:18px;margin:18px 0 6px}
+p{max-width:68ch;margin:0 0 12px}
+.lede{font-size:19px;max-width:64ch;margin-top:14px}
+.top{background:var(--em);color:#04140d}
+.nav{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:20px;font-weight:600}
+.nav a{color:#04140d}
+a{color:var(--emd)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.tabs button,.tg button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+.tabs button[aria-selected=true],.tg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+.exhibit{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+.spec{background:var(--pk);color:var(--pki);padding:22px 24px;border-radius:4px}
+.spec h3{margin-top:0;font-size:24px}
+.spec dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 16px;margin:14px 0 0}
+.spec dt{font-weight:700}.spec dd{margin:0}
+.verdict{display:inline-block;margin-top:14px;font-weight:800;border:2px solid currentColor;padding:4px 10px;border-radius:4px}
+.tg{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.tg button{min-height:40px;font-size:14px;border-color:var(--pki);color:var(--pki)}
+.tg button[aria-pressed=true]{background:var(--pki);color:var(--pk)}
+/* phone */
+.phone{width:340px;height:700px;border-radius:46px;background:#111;padding:10px;box-shadow:0 0 0 2px #333 inset}
+.scr{position:relative;width:100%;height:100%;border-radius:38px;overflow:hidden;background:radial-gradient(120% 70% at 20% 0%,#24405a,#0d1218 65%);color:#f2f4f7;font-size:13px;display:flex;flex-direction:column}
+.sb{display:flex;justify-content:space-between;align-items:center;height:34px;padding:0 22px;font-weight:700;flex:none}
+.pill{display:flex;align-items:center;gap:4px;background:#000;border-radius:14px;padding:3px 8px 3px 4px;font-size:11px}
+.hole{width:12px;height:12px;border-radius:50%;background:#000;box-shadow:0 0 0 2px #222 inset}
+.pill i{width:8px;height:8px;border-radius:50%}
+.qs{display:flex;gap:6px;padding:4px 14px 8px;flex:none}
+.qs span{flex:1;height:30px;border-radius:15px;background:#ffffff1c}.qs span.on{background:#8fd3b6}
+.ctl{display:flex;align-items:center;gap:8px;padding:0 14px 6px;font-size:11px;color:#c9d3dd;flex:none}
+.ctl input{flex:1;accent-color:#8fd3b6;height:28px}
+.body{position:relative;flex:1;overflow-y:auto;padding:4px 0 14px;scrollbar-width:none}
+.sec{display:flex;justify-content:space-between;margin:12px 14px 4px;font-size:12px;font-weight:700;color:#c9d3dd}
+.sec b{font-weight:500;color:#8b97a3}
+.row{display:flex;gap:8px;overflow-x:auto;padding:16px 14px 2px;scroll-snap-type:x mandatory;scrollbar-width:none}
+.ic{flex:none;width:26px;height:26px;border-radius:9px;display:grid;place-items:center;font-weight:800;font-size:12px;color:#fff}
+.av{position:absolute;top:-15px;left:12px;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;box-shadow:0 0 0 3px #142230}
+.av .ic{position:absolute;right:-5px;bottom:-4px;width:16px;height:16px;border-radius:6px;font-size:8px;box-shadow:0 0 0 2px #142230}
+.card{position:relative;flex:none;width:206px;scroll-snap-align:start;background:#ffffff17;border-radius:20px;padding:24px 11px 10px;margin-top:4px}
+.card .t{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .x{color:#c4ccd4;font-size:12px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .m{position:absolute;top:7px;right:11px;font-size:10px;color:#8b97a3}
+.card.wide{width:auto;margin:16px 14px 0}
+.chip{flex:none;display:inline-flex;align-items:center;gap:6px;background:#ffffff17;border-radius:16px;padding:4px 10px 4px 4px;font-size:12px;white-space:nowrap}
+.chip .ic{width:20px;height:20px;border-radius:50%;font-size:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 14px}
+.dock{display:flex;flex-wrap:wrap;gap:8px;padding:8px 14px}
+.dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:11px;color:#fff;opacity:.85}
+.logbar{margin:12px 10px 0;padding:6px 4px 8px;border-radius:22px;background:#00000040}
+.pop{position:absolute;left:14px;right:14px;bottom:14px}
+.pop .card{width:auto}
+.handle{width:40px;height:4px;border-radius:2px;background:#ffffff55;margin:6px auto;flex:none}
+.shelf{display:grid;grid-template-columns:repeat(5,1fr);gap:12px 6px;padding:10px 14px}
+.app{position:relative;display:grid;justify-items:center;gap:4px;font:inherit;font-size:10px;color:#c9d3dd;background:none;border:0;cursor:pointer;padding:0;min-height:44px}
+.app .ic{width:42px;height:42px;border-radius:14px;font-size:16px}
+.app[aria-pressed=true] .ic{outline:2px solid #fff;outline-offset:2px}
+.badge{position:absolute;top:-4px;right:6px;background:#ff5a5f;color:#fff;border-radius:9px;font-size:10px;font-weight:800;padding:0 5px}
+.lanes{display:flex;flex:1;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.lane{flex:none;width:100%;scroll-snap-align:start;overflow-y:auto;padding:0 0 10px}
+.lane h4{margin:6px 14px 0;font-size:16px}
+.ldots{display:flex;justify-content:center;gap:6px;padding:6px 0;flex:none}
+.ldots i{width:6px;height:6px;border-radius:50%;background:#ffffff44}
+.ldots i.on{background:#fff;width:16px;border-radius:3px}
+.tl{overflow-x:auto;scrollbar-width:none}
+.tlin{position:relative}
+.tick{position:absolute;top:0;bottom:0;border-left:1px dashed #ffffff22;font-size:10px;color:#8b97a3;padding-left:4px}
+.tl .card{position:absolute;width:160px;margin:0}
+.st{font-weight:700;white-space:nowrap}
+.ok{color:var(--emd)}.fb{color:#b7791f}.bad{color:#e0115f}
+.sug{border-top:1px solid var(--line);padding:14px 0}
+.sug h3{margin:0 0 4px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.sug p{font-size:15px;margin-bottom:6px}
+.copy{font:inherit;font-size:14px;font-weight:700;min-height:36px;padding:0 12px;border-radius:18px;border:2px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+@media(prefers-reduced-motion:no-preference){
+.in{animation:in .55s cubic-bezier(.2,1.45,.4,1) both}
+@keyframes in{from{opacity:0;transform:scale(.6) translateY(-14px)}}
+.card:active{transform:scale(.97)}
+}
+/* text sections */
+.alt{background:var(--panel)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px 28px}
+.mo{border-top:6px solid var(--em);padding-top:10px}
+.mo svg{width:100%;height:84px;display:block;margin:6px 0}
+.mo p{font-size:15px}
+.route{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:18px 0 22px}
+.stop{border-top:6px solid var(--em);padding:10px 12px 0 0;position:relative}
+.stop:before{content:"";position:absolute;top:-11px;left:0;width:16px;height:16px;border-radius:50%;background:var(--bg);border:4px solid var(--em)}
+.stop b{display:block;font-size:15px;margin-top:6px}
+.stop span{font-size:14px;color:var(--mute)}
+.stop.red{border-color:#e0115f}.stop.red:before{border-color:#e0115f}
+.ladder{counter-reset:l;list-style:none;padding:0;margin:0}
+.ladder li{counter-increment:l;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ladder li:before{content:counter(l);font-weight:800;font-size:22px;color:var(--emd)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--line)}
+th{font-size:14px;border-bottom:2px solid var(--ink)}
+code{font-size:.9em;overflow-wrap:anywhere;background:var(--line);padding:1px 4px;border-radius:3px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:1px 7px;border-radius:9px;background:var(--pk);color:var(--pki);white-space:nowrap}
+.matrix td:first-child{font-weight:700;white-space:nowrap}
+.phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.ph{border-top:6px solid var(--ink);padding-top:10px}
+.ph h3{margin-top:4px}
+.ph ul{padding-left:18px;margin:0;font-size:15px}
+.note{font-size:14px;color:var(--mute)}
+blockquote{margin:0 0 12px;padding:10px 16px;border-left:6px solid var(--em);background:var(--panel);max-width:68ch}
+@media(max-width:820px){.exhibit{grid-template-columns:minmax(0,1fr);justify-items:center}.spec{width:100%}.two{grid-template-columns:minmax(0,1fr)}.route{grid-template-columns:minmax(0,1fr)}.stop{border-top:0;border-left:6px solid var(--em);padding:6px 0 12px 16px}.stop:before{top:6px;left:-11px}.stop.red{border-left-color:#e0115f}}
+@media(max-width:380px){.phone{width:304px;height:660px}.card{width:186px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;font-weight:700}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band top"><div class="wrap">
+<h1>SuperShade 2: a shade that reshapes itself and remembers</h1>
+<p class="lede">Six layouts ship as a catalogue the user picks from, with the <b>Morph shade</b> as the default. Each notification is one shape that changes as you pinch: dot, pill, card. Actionable notifications get cards with the sender's face popping out the top edge. Log notifications sink to an icon-only dock. Your six categories become sideways rows, and a Vault keeps what matters through a reboot. Shizuku+ Plus API calls replace the shell commands underneath.</p>
+<nav class="nav scroll"><a href="#layouts">Catalogue</a><a href="#model">Three settings</a><a href="#notes">Your notes</a><a href="#motion">Motion</a><a href="#vault">Survive reboot</a><a href="#statusbar">Status bar</a><a href="#access">Plus API review</a><a href="#upstream">Ideas for Shizuku+</a><a href="#fixfirst">Fix first</a><a href="#roadmap">Roadmap</a><a href="#archive">Idea archive</a></nav>
+</div></header>
+
+<section class="band" id="layouts"><div class="wrap">
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="exhibit">
+<div class="phone" aria-label="Shade mock-up"><div class="scr" id="scr"></div></div>
+<div class="spec" id="spec"></div>
+</div>
+<p class="note" style="margin-top:16px">Sample notifications. All six layouts are user options. Swipe rows and pages inside the phone, tap app icons, and drag the shape slider to stand in for a pinch. The two toggles are the ones from your Keep note and work on every layout. Two earlier concepts moved to the <a href="#archive">idea archive</a>.</p>
+</div></section>
+
+<section class="band alt" id="model"><div class="wrap">
+<h2>Layout becomes a third setting, beside the theme and the sorting rules you already have</h2>
+<p>SuperShade already separates how things look (<code>ShadeTheme</code>) from how notifications are sorted (<code>ClassificationMode</code>). Layout joins them as a third, independent choice. Every layout reads the same notification list and the same two labels, so each one is only a renderer. Adding another later touches neither the Vault nor the Shizuku layer.</p>
+<div class="two">
+<div class="scroll"><table class="stack">
+<thead><tr><th>Setting</th><th>Changes</th><th>Options</th></tr></thead>
+<tbody>
+<tr><td><b>Theme</b></td><td>Shapes, colour, type</td><td>One UI 9, Pixel, Nothing, Cyberpunk, Pure Material</td></tr>
+<tr><td><b>Sorting</b></td><td>Which row and shape each item gets</td><td>Intent × topic (new), plus the five existing modes</td></tr>
+<tr><td><b>Layout</b></td><td>How rows and shapes are arranged</td><td>The six in the catalogue</td></tr>
+<tr><td><b>Toggles</b></td><td>Order and grouping</td><td>Prioritized or chronological; split or combined</td></tr>
+</tbody></table></div>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Situation</th><th>Suggested layout</th><th>Detected by</th></tr></thead>
+<tbody id="sitRows"></tbody>
+</table></div>
+</div>
+<p class="note" style="margin-top:12px">Situation defaults are suggestions the user can change; SuperShade remembers a manual switch per situation.</p>
+</div></section>
+
+<section class="band" id="notes"><div class="wrap">
+<h2>Your Keep notes set two axes: what you do with it, and what it's about</h2>
+<blockquote>Silent/minimized notifications as icons only. Separate log notifs vs actionable notifs. Core categories: Financial, Promotional, Communication, System, Social, News. Toggle chronological vs prioritized. Toggle categorized/split vs combined. <br><span class="note">From "Notification Center Revamp", Google Keep</span></blockquote>
+<blockquote>What if SuperShade showed icons for profile images or others in a circle just popping out the top of the notification, instead of centered. <br><span class="note">From an untitled Keep note</span></blockquote>
+<p>Every notification gets two labels. <b>Intent</b> decides its shape: actionable gets a card, mixed a pill, log a dot. <b>Topic</b> decides its row: your six categories plus Games, which your notes didn't name but your original request did. They are independent, so Financial can hold an actionable fraud alert and a logged deposit side by side.</p>
+<div class="scroll"><table class="stack matrix">
+<thead><tr><th>Intent</th><th>Your examples</th><th>Default shape</th><th>Detected by</th><th>Kept on reboot</th></tr></thead>
+<tbody id="intentRows"></tbody>
+</table></div>
+</div></section>
+
+<section class="band alt" id="motion"><div class="wrap">
+<h2>Seven motions make it feel alive rather than animated</h2>
+<p>All of these run on springs that inherit your finger's speed, and use Compose's M3 Expressive motion scheme and <code>androidx.graphics.shapes</code> morphing, so nothing plays a fixed-length tween.</p>
+<div class="grid3" id="motions"></div>
+</div></section>
+
+<section class="band" id="vault"><div class="wrap">
+<h2>Notifications survive a restart because SuperShade keeps its own copy</h2>
+<p>Android drops every notification at shutdown and doesn't restore any of them. SuperShade draws its own shade, so it can show its saved copy instead. Today pins, snoozes, history and the feed itself are memory only (<code>NotificationRepository</code> uses <code>MutableStateFlow</code>), so a restart wipes them too.</p>
+<div class="route">
+<div class="stop"><b>Posted</b><span>NLS saves title, text, messages, avatar, images, actions, intent and topic to Room</span></div>
+<div class="stop"><b>Captured</b><span>Shizuku UserService (shell uid) saves the real Intent behind the tap target</span></div>
+<div class="stop red"><b>Reboot</b><span>System clears everything; no removal callback is guaranteed</span></div>
+<div class="stop"><b>Rehydrate</b><span>Boot count changed; after a 2-minute grace, anything not reposted by its app returns as Restored</span></div>
+<div class="stop"><b>Open</b><span>Tap walks the open ladder below</span></div>
+</div>
+<div class="two">
+<div>
+<h3>What gets kept</h3>
+<p>Default: actionable items, pinned, Later and Games. Logs are kept in History only, not the shade. A notification the app cancelled itself (<code>REASON_APP_CANCEL</code>, for example a message already read on your laptop) is let go unless you marked it Keep. This needs the three-argument <code>onNotificationRemoved(sbn, rankingMap, reason)</code>; the collector only overrides the one-argument version today.</p>
+<h3>Limits</h3>
+<p>The original <code>PendingIntent</code> does not survive a reboot, so reply and action buttons on a restored card show greyed out. Images are copied to app storage at post time, within a size budget.</p>
+</div>
+<div>
+<h3>Open ladder for a restored card</h3>
+<ol class="ladder">
+<li><span><b>Saved Intent.</b> While the notification is live, <code>IActivityManager.getIntentForIntentSender</code> from the shell-uid UserService stores <code>intent.toUri()</code>. Works when the target activity is exported, which covers most chat and deep-link screens. <span class="tag">verify on device</span></span></li>
+<li><span><b>Conversation shortcut.</b> Shortcut ID or LocusId reopens the exact chat. <span class="tag">verify permission</span></span></li>
+<li><span><b>Existing task.</b> Plus <code>ITaskManagerPlus.startTaskFromRecents</code> brings the app's open task forward.</span></li>
+<li><span><b>Launch the app.</b> Always works.</span></li>
+</ol>
+</div>
+</div>
+</div></section>
+
+<section class="band alt" id="statusbar"><div class="wrap two">
+<div>
+<h2>The status bar is the first step of the shade</h2>
+<p><b>Live pill.</b> An accessibility overlay draws a pill around the camera hole with one coloured dot per topic that has something actionable, plus Android 16 Live Updates (rides, timers, downloads) as a progress ring. Tap it and it widens sideways into the dot row; the shade then grows out of the pill instead of sliding in from off-screen.</p>
+<p><b>Pull distance sets shape.</b> The first 80dp of a pull shows dots, further shows pills, full height shows cards. It's the same morph as the pinch, driven by the pull. <code>GestureOverlay</code> already tracks distance and velocity.</p>
+</div>
+<div>
+<h2>Gaming mode is automatic</h2>
+<p>When the foreground app is a game (Usage Access or Plus <code>getVisibleWindows</code>, confirmed by <code>ApplicationInfo.CATEGORY_GAME</code>), only actionable Communication and alarms may interrupt, as a thin strip. Everything else lands in its row marked "while you played".</p>
+<p>Achievements, as in your Xbox example, are log notifications: they go to the dock and to History, never as a heads-up.</p>
+</div>
+</div></section>
+
+<section class="band" id="access"><div class="wrap">
+<h2>Plus API review: half of what SuperShade needs is solid today; the rest needs a fallback or an upstream fix</h2>
+<p>Swap <code>dev.rikka.shizuku:api:13.1.5</code> for <code>Shizuku+-API 13.2.0-plus</code>. It is a superset of the standard API and falls back on plain Shizuku, so nothing breaks for users without Plus. SuperShade calls no Plus interface today. The status column comes from reading the ShizukuPlus server code (<code>server/.../*PlusImpl.kt</code>), not from running it, so each needs a check on the phone.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Capability</th><th>Plus API</th><th>Status in server code</th><th>Standard Shizuku</th><th>No Shizuku</th></tr></thead>
+<tbody id="accRows"></tbody>
+</table></div>
+<p class="note"><b>Gate:</b> <code>PrivilegedDataSource</code> and <code>DeviceControlPlus</code> refuse every call with a SecurityException ("turned off in Shizuku+ Developer options") until the user turns them on. SuperShade must catch that and show a one-line prompt pointing to the switch.</p>
+<p class="note">One-tap setup: through Shizuku, SuperShade can grant its own special access (<code>cmd notification allow_listener</code>, <code>appops set GET_USAGE_STATS allow</code>, <code>SYSTEM_ALERT_WINDOW</code>, <code>pm grant WRITE_SECURE_SETTINGS</code>, <code>deviceidle whitelist</code>), so the Permissions Hub shrinks to one button.</p>
+</div></section>
+
+<section class="band alt" id="upstream"><div class="wrap">
+<h2>Ideas for Shizuku+, found while reviewing it for SuperShade</h2>
+<p>Suggestions only; nothing was changed in the ShizukuPlus repo. Ordered by how much they would help SuperShade. Each has a Copy button with text ready to paste into an issue when you're on your dev device.</p>
+<div id="sugs"></div>
+</div></section>
+
+<section class="band" id="fixfirst"><div class="wrap">
+<h2>Fix first: tapping and dismissing are broken, and the toolchain is a year behind</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Finding</th><th>Where</th><th>Fix</th></tr></thead>
+<tbody id="fixRows"></tbody>
+</table></div>
+</div></section>
+
+<section class="band alt" id="roadmap"><div class="wrap">
+<h2>Roadmap</h2>
+<div class="phases" id="phases"></div>
+</div></section>
+
+<section class="band" id="archive"><div class="wrap">
+<h2>Idea archive: parked, not deleted</h2>
+<p>Concepts that didn't earn a place in the catalogue yet. Each keeps the reason it was parked and what would bring it back.</p>
+<div class="two">
+<div class="sug"><h3>Bubble field <span class="tag">Experimental, later</span></h3>
+<p>Notifications as floating circles sized by priority, drifting in topic clusters; tap one and it grows into a card.</p>
+<p><b>Why parked:</b> small bubbles are hard to read, and constant drift feels like a screensaver rather than a tool.</p>
+<p><b>Comes back when:</b> Morph's dot state is solid. Then it can return as an opt-in experiment behind an Experimental switch, most likely for the lock screen or an edge panel, with readable minimum sizes and a +N bubble past about 25.</p></div>
+<div class="sug"><h3>Fanned decks <span class="tag">Archived</span></h3>
+<p>Each topic as a hand of cards fanned at the edges, dealt out sideways on tap.</p>
+<p><b>Why parked:</b> a fixed fan reads as a gimmick. Making it feel organic needs real card physics: fan by dragging, a spring per card, tilt that follows finger speed, believable depth, and a sensible single-card state.</p>
+<p><b>Comes back when:</b> Morph has per-card physics for other reasons, which would make a fan cheap to try again.</p></div>
+</div>
+</div></section>
+
+<script>
+{
+const A={msg:['M','#2f7cf6','Messages'],snap:['S','#e6c800','Snapchat'],gm:['G','#d93025','Gmail'],dc:['D','#5865f2','Discord'],clk:['⏰','#e0115f','Clock'],bank:['B','#0b6e4f','Bank'],cash:['$','#00b956','Cash App'],xbox:['X','#107c10','Xbox'],sky:['K','#b45cff','Skyforge'],shop:['A','#ff9900','Shop'],news:['N','#444','News'],photos:['P','#ea4335','Photos'],store:['▶','#01875f','Play Store'],sys:['⚙','#607080','System'],ig:['I','#c13584','Instagram']};
+const P={mom:['Mo','#7a5af8'],kai:['Ka','#f08a24'],rell:['Re','#14b8a6'],dee:['De','#ef4444']};
+const N=[
+{a:'msg',p:'mom',tp:'Communication',k:'act',t:'Mom',x:'Are you still coming Sunday? Bring the folding chairs',h:9.2,pr:9},
+{a:'snap',p:'dee',tp:'Communication',k:'act',t:'Dee sent a Snap',x:'Tap to view',h:9.45,pr:8},
+{a:'dc',p:'rell',tp:'Communication',k:'act',t:'#beats',x:'Rell: bounced the mix, check the low end on track 3',h:8.6,pr:7},
+{a:'clk',tp:'System',k:'act',t:'Reminder: studio at 11',x:'Leave in 20 min. Bring the interface',h:9.5,pr:9},
+{a:'bank',tp:'Financial',k:'act',t:'Code 482 913',x:'Your verification code. Expires in 10 minutes',h:9.6,pr:10},
+{a:'cash',tp:'Financial',k:'log',t:'You received $40',x:'From Kai: mix split',h:8.2,pr:4},
+{a:'bank',tp:'Financial',k:'log',t:'Direct deposit posted',x:'Payroll deposit available',h:6,pr:5},
+{a:'ig',p:'kai',tp:'Social',k:'act',t:'Kai replied to your story',x:'that snare goes crazy',h:8.9,pr:6},
+{a:'ig',tp:'Social',k:'log',t:'4 new likes',x:'On your post from Monday',h:7.7,pr:2},
+{a:'xbox',tp:'Games',k:'log',t:'Achievement unlocked',x:'Night Owl: 50G',h:2.1,pr:2},
+{a:'sky',tp:'Games',k:'mix',t:'Raid opens tonight',x:'Guild raid starts 8 PM. Squad 3/5',h:7.5,pr:5},
+{a:'photos',tp:'System',k:'mix',t:'Memories: 3 years ago',x:'Your first studio session',h:7.1,pr:3},
+{a:'store',tp:'System',k:'mix',t:'Updates available',x:'6 apps can be updated',h:6.4,pr:2},
+{a:'shop',tp:'Promotional',k:'log',t:'Plugin sale ends Sunday',x:'Up to 60% off',h:6.5,pr:1},
+{a:'gm',tp:'Promotional',k:'log',t:'Newsletter',x:'New drum kits this week',h:5.9,pr:1},
+{a:'news',tp:'News',k:'mix',t:'Morning brief',x:'5 stories picked for you',h:7,pr:3},
+{a:'sys',tp:'System',k:'log',t:'Backup complete',x:'1,204 photos backed up',h:5.2,pr:1}];
+const TOP=['Communication','Financial','Social','Games','System','News','Promotional'];
+const TC={Communication:'#2f7cf6',Financial:'#00a86b',Social:'#c13584',Games:'#b45cff',System:'#8a99a8',News:'#e0a100',Promotional:'#ff7a59'};
+const S={sort:'pri',split:true,shape:2};
+const fmt=h=>{const H=Math.floor(h),M=Math.round((h-H)*60);return `${H}:${String(M).padStart(2,'0')}`};
+const sorted=l=>l.slice().sort((a,b)=>S.sort==='pri'?b.pr-a.pr||b.h-a.h:b.h-a.h);
+const ic=k=>{const a=A[k];return `<span class="ic" style="background:${a[1]}">${a[0]}</span>`};
+let st=0;const d=()=>`style="animation-delay:${(st++)*28}ms"`;
+const av=n=>n.p?`<span class="av" style="background:${P[n.p][1]}">${P[n.p][0]}${ic(n.a)}</span>`:`<span class="av" style="background:${A[n.a][1]};border-radius:12px">${A[n.a][0]}</span>`;
+const card=(n,c='')=>`<div class="card in ${c}" ${d()}>${av(n)}<span class="m">${fmt(n.h)}</span><div class="t">${n.t}</div><div class="x">${n.x}</div></div>`;
+const chip=n=>`<span class="chip in" ${d()}>${ic(n.a)}${n.t}</span>`;
+const dot=n=>`<span class="dot in" ${d()} title="${n.t}" style="background:${A[n.a][1]}">${A[n.a][0]}</span>`;
+const shapeOf=n=>{const base={act:2,mix:1,log:0}[n.k];return Math.max(0,Math.min(3,base+S.shape-2))};
+const draw=(list,inRow)=>{const by=[[],[],[],[]];list.forEach(n=>by[shapeOf(n)].push(n));let o='';
+ if(by[3].length)o+=by[3].map(n=>card(n,'wide')).join('');
+ if(by[2].length)o+=inRow?`<div class="row">${by[2].map(n=>card(n)).join('')}</div>`:by[2].map(n=>card(n,'wide')).join('');
+ if(by[1].length)o+=`<div class="chips">${by[1].map(chip).join('')}</div>`;
+ if(by[0].length)o+=`<div class="dock">${by[0].map(dot).join('')}</div>`;return o};
+const head=()=>`<div class="sb"><span>9:41</span><span class="pill"><span class="hole"></span>${TOP.filter(t=>N.some(n=>n.tp===t&&n.k==='act')).map(t=>`<i style="background:${TC[t]}"></i>`).join('')}</span><span>82%</span></div><div class="qs"><span class="on"></span><span class="on"></span><span></span><span></span><span></span></div>`;
+const slider=()=>`<div class="ctl"><span>Dots</span><input id="shape" type="range" min="0" max="3" step="1" value="${S.shape}" aria-label="Shape, stands in for pinch"><span>Cards</span></div>`;
+const byTopic=f=>TOP.map(t=>{const L=sorted(N.filter(n=>n.tp===t&&f(n)));return L.length?f2(t,L):''}).join('');
+let f2;
+const V={
+morph:{name:'Morph shade',body:()=>{f2=(t,L)=>`<div class="sec"><span style="color:${TC[t]}">${t}</span><b>${L.length}</b></div>${draw(L,true)}`;
+ return head()+slider()+`<div class="body">${S.split?byTopic(()=>true):draw(sorted(N),false)}</div><div class="handle"></div>`},
+ how:'Every notification is a single shape that morphs: dot, pill, card, open card. Actionable items start as cards with the face popping out of the top edge, mixed as pills, logs as dots. Pinching moves everything one step at once, so logs open only when you ask.',
+ best:'Everyone; it contains the rows, the icon shelf and the old list',cost:'Medium-high. Shape morph plus shared-element transitions',risk:'Pinch vs card swipe; scope pinch to two fingers',v:'Recommended'},
+stage:{name:'Split stage',body:()=>{const act=sorted(N.filter(n=>n.k==='act')),mix=sorted(N.filter(n=>n.k==='mix')),log=sorted(N.filter(n=>n.k==='log'));
+ return head()+`<div class="body"><div class="sec"><span>Needs you</span><b>${act.length}</b></div><div class="row">${act.map(n=>card(n)).join('')}</div><div class="sec"><span>Worth a look</span><b>${mix.length}</b></div><div class="chips">${mix.map(chip).join('')}</div></div><div class="logbar"><div class="sec" style="margin-top:0"><span>Log</span><b>${log.length} silent</b></div><div class="dock">${log.map(dot).join('')}</div></div><div class="handle"></div>`},
+ how:'Your log-versus-actionable split taken literally. A stage of swipeable cards for what needs you, a strip of pills for what is worth a look, and a docked tray of silent dots for logs, like an app dock.',
+ best:'Quick triage; the clearest form of your note',cost:'Low. Reuses current cards inside a LazyRow',risk:'Topic is hidden unless the split toggle adds coloured edges',v:'Default view inside Morph'},
+rails:{name:'Category rows',body:()=>{f2=(t,L)=>`<div class="sec"><span style="color:${TC[t]}">${t}</span><b>${L.length}</b></div><div class="row">${L.map(n=>card(n)).join('')}</div>`;
+ return head()+`<div class="body">${S.split?byTopic(()=>true):`<div class="row">${sorted(N).map(n=>card(n)).join('')}</div>`}</div>`},
+ how:'The first proposal: one horizontal row per topic, every item a card. Simple and predictable, but logs take as much room as messages.',
+ best:'A first release before the morph lands',cost:'Low',risk:'Treats logs like actionables, against your note',v:'Step one'},
+shelf:{name:'App icon shelf',body:()=>{const m={};sorted(N).forEach(n=>{(m[n.a]=m[n.a]||[]).push(n)});const keys=Object.keys(m);if(!m[S.app])S.app=keys[0];
+ return head()+`<div class="body"><div class="shelf">${keys.map(k=>`<button class="app in" ${d()} data-app="${k}" aria-pressed="${k===S.app}">${ic(k)}<span class="badge">${m[k].length}</span>${A[k][2]}</button>`).join('')}</div><div class="sec"><span>${A[S.app][2]}</span><b>${m[S.app].length}</b></div><div class="row">${m[S.app].map(n=>card(n)).join('')}</div></div>`},
+ how:'Everything folds into app icons with count badges, side by side. Tap an icon and that app\'s notifications open as a sideways strip underneath. Morph\'s smallest setting is a cousin of this, grouped by topic rather than app.',
+ best:'Notification overload; a fast morning sweep',cost:'Low',risk:'Hides content until tapped; keep actionable Communication visible above it',v:'Option'},
+lanes:{name:'Swipe pages',body:()=>{const groups=S.split?TOP.filter(t=>N.some(n=>n.tp===t)).map(t=>[t,N.filter(n=>n.tp===t),TC[t]]):[['Needs you',N.filter(n=>n.k==='act'),'#fff'],['Worth a look',N.filter(n=>n.k==='mix'),'#fff'],['Log',N.filter(n=>n.k==='log'),'#fff']];
+ return head()+`<div class="body" style="display:flex;flex-direction:column;padding:0"><div class="lanes" id="lanesEl">${groups.map(([t,L,c])=>`<div class="lane"><h4 style="color:${c}">${t} · ${L.length}</h4>${sorted(L).map(n=>card(n,'wide')).join('')}</div>`).join('')}</div><div class="ldots" id="ldots">${groups.map((_,i)=>`<i class="${i?'':'on'}"></i>`).join('')}</div></div>`},
+ how:'One full-height page per topic, swiped like home-screen pages. With split off, the pages become Needs you, Worth a look and Log. On a foldable, DeX or landscape, two or three pages sit side by side as columns.',
+ best:'Unfolded, tablet and landscape; people who think in buckets',cost:'Medium',risk:'On a phone, other pages are out of sight; the status-bar pill must carry their counts',v:'Option; wide-screen default'},
+time:{name:'Timeline',body:()=>{const lo=Math.floor(Math.min(...N.map(n=>n.h))),hi=Math.ceil(Math.max(...N.map(n=>n.h))),px=110,W=160,rows=[];
+ const L=N.slice().sort((a,b)=>a.h-b.h).map(n=>{const x=(n.h-lo)*px+14;let r=0;while(rows[r]!=null&&rows[r]>x-W-8)r++;rows[r]=x;return [n,x,r]});const Hh=36+Math.max(...L.map(l=>l[2]))*100+120;
+ return head()+`<div class="body" style="padding:0"><div class="tl"><div class="tlin" style="width:${(hi-lo)*px+W+28}px;height:${Hh}px">${Array.from({length:hi-lo+1},(_,i)=>`<div class="tick" style="left:${i*px+14}px">${lo+i}:00</div>`).join('')}${L.map(([n,x,r])=>card(n).replace('class="card ','style="left:'+x+'px;top:'+(36+r*100)+'px" class="card ')).join('')}</div></div></div>`},
+ how:'Cards laid along a time axis you scrub sideways, like a track. Overlapping hours stack into extra rows. Best for catching up after hours away.',
+ best:'The History sheet; "what did I miss overnight"',cost:'Medium',risk:'Poor for acting on things now',v:'Option; History default'}};
+const order=['morph','stage','rails','shelf','lanes','time'];
+let cur='morph';
+const tabs=document.getElementById('tabs'),scr=document.getElementById('scr'),spec=document.getElementById('spec');
+tabs.innerHTML=order.map(k=>`<button role="tab" id="tab-${k}" data-k="${k}">${V[k].name}</button>`).join('');
+const render=(keepFocus)=>{st=0;const v=V[cur];scr.innerHTML=v.body();
+ spec.innerHTML=`<h3>${v.name}</h3><p>${v.how}</p><dl><dt>Best for</dt><dd>${v.best}</dd><dt>Build cost</dt><dd>${v.cost}</dd><dt>Watch out</dt><dd>${v.risk}</dd></dl><span class="verdict">${v.v}</span><div class="tg"><button data-tg="sort" aria-pressed="${S.sort==='pri'}">${S.sort==='pri'?'Prioritized':'Chronological'}</button><button data-tg="split" aria-pressed="${S.split}">${S.split?'Split by topic':'Combined'}</button></div>`;
+ for(const b of tabs.children)b.setAttribute('aria-selected',b.dataset.k===cur);
+ const sh=document.getElementById('shape');if(sh){sh.addEventListener('input',e=>{S.shape=+e.target.value;render();document.getElementById('shape').focus()})}
+ const ln=document.getElementById('lanesEl');if(ln)ln.addEventListener('scroll',()=>{const i=Math.round(ln.scrollLeft/ln.clientWidth);[...document.getElementById('ldots').children].forEach((x,j)=>x.className=i===j?'on':'')});
+ if(keepFocus)document.querySelector(`[data-tg="${keepFocus}"]`)?.focus();};
+tabs.addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=b.dataset.k;render()}});
+tabs.addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;cur=order[(order.indexOf(cur)+(e.key==='ArrowRight'?1:order.length-1))%order.length];render();document.getElementById('tab-'+cur).focus()});
+spec.addEventListener('click',e=>{const b=e.target.closest('[data-tg]');if(!b)return;if(b.dataset.tg==='sort')S.sort=S.sort==='pri'?'time':'pri';else S.split=!S.split;render(b.dataset.tg)});
+scr.addEventListener('click',e=>{const ap=e.target.closest('.app');if(ap){S.app=ap.dataset.app;render();return}});
+render();
+
+const intents=[
+['Actionable','Texts, Snaps, alarms and reminders (to-dos)','Card with the face popping out the top','MessagingStyle, CATEGORY_MESSAGE / ALARM / REMINDER / CALL, reply or snooze actions, OtpDetector','Yes'],
+['Mixed','Photo memories, app updates available','Pill','Has an action but no person or deadline; AdaptivePriorityLoop score in the middle band','Until opened'],
+['Log','Xbox achievements; silent and minimized notifications','Dot in the dock, icons only','IMPORTANCE_LOW / MIN, no actions, CATEGORY_STATUS / PROGRESS finished, repeated one-way messages','History only']];
+document.getElementById('intentRows').innerHTML=intents.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+
+const ms=[
+['Pop-out faces','The sender\'s avatar sits on the card\'s top edge, left of centre, half outside the card, with the app mark tucked on it. A group shows overlapping faces. Arrives with a small overshoot before the card fills in.','<rect x="20" y="30" width="230" height="46" rx="16" fill="#ffffff00" stroke="currentColor" stroke-width="2"/><circle cx="52" cy="30" r="16" fill="#7a5af8"/><circle cx="64" cy="44" r="6" fill="#2f7cf6" stroke="var(--bg)" stroke-width="2"/><rect x="80" y="42" width="110" height="7" rx="3" fill="currentColor"/><rect x="40" y="58" width="170" height="6" rx="3" fill="currentColor" opacity=".4"/>'],
+['Shape morph','One element per notification travels dot to pill to card. Corner radius, width and content fade are driven by a single 0 to 1 value that the pinch or pull controls directly, so it scrubs under the finger.','<circle cx="30" cy="42" r="12" fill="var(--em)"/><path d="M50 42h14" stroke="currentColor" stroke-width="2"/><rect x="72" y="30" width="62" height="24" rx="12" fill="var(--em)"/><path d="M142 42h14" stroke="currentColor" stroke-width="2"/><rect x="164" y="18" width="90" height="48" rx="16" fill="var(--em)"/>'],
+['Liquid merge','Collapsing a row pulls its cards together until they merge like droplets into one dot with a count; opening it splits them back out. Drawn as a metaball between neighbours, only during the gesture.','<circle cx="60" cy="42" r="16" fill="var(--em)"/><circle cx="96" cy="42" r="16" fill="var(--em)"/><rect x="60" y="34" width="36" height="16" fill="var(--em)"/><path d="M120 42h20" stroke="currentColor" stroke-width="2"/><circle cx="182" cy="42" r="22" fill="var(--em)"/><text x="182" y="48" text-anchor="middle" font-weight="800" font-size="16" fill="#04140d">2</text>'],
+['Drop-in arrival','A new notification falls out of the status-bar pill like a drop, stretches slightly, then settles into its row while the neighbours make room. The pill pulses once in the topic colour.','<rect x="100" y="4" width="70" height="16" rx="8" fill="currentColor"/><ellipse cx="135" cy="40" rx="9" ry="12" fill="var(--em)"/><rect x="60" y="60" width="150" height="20" rx="10" fill="var(--em)" opacity=".35"/>'],
+['Rubber-band rows','Rows stretch past their ends and spring back, carrying fling velocity. A dismissed card flies off while its neighbours close the gap in a short stagger, so the row never jumps.','<rect x="10" y="26" width="70" height="34" rx="12" fill="currentColor" opacity=".25"/><rect x="90" y="26" width="70" height="34" rx="12" fill="currentColor" opacity=".25"/><rect x="186" y="18" width="70" height="34" rx="12" fill="var(--em)" transform="rotate(12 220 35)"/><path d="M170 70q20 8 40 0" stroke="currentColor" stroke-width="2" fill="none"/>'],
+['Breathing live items','Ongoing items (rides, timers, recordings) pulse their outline very slowly, about one breath every 4 seconds, so live and done items look different without labels. Off under reduced motion.','<rect x="40" y="22" width="190" height="40" rx="20" fill="none" stroke="var(--em)" stroke-width="6" opacity=".35"/><rect x="46" y="28" width="178" height="28" rx="14" fill="var(--em)"/>'],
+['Haptic texture','Every motion has a matching feel: a light tick per row crossed, a soft thud when a row opens, a double tap on merge. Built on the existing SuperHaptics segment and gesture primitives.','<path d="M20 42h30l6-18 8 36 8-36 8 36 6-18h40l6-12 8 24 6-12h100" stroke="var(--em)" stroke-width="3" fill="none"/>']];
+document.getElementById('motions').innerHTML=ms.map(m=>`<div class="mo"><h3>${m[0]}</h3><svg viewBox="0 0 270 84" aria-hidden="true" preserveAspectRatio="xMinYMid meet">${m[2]}</svg><p>${m[1]}</p></div>`).join('');
+
+const sit=[['Default shade','Morph','Always'],['Quick triage, many unread','Split stage','More than 15 actionable'],['Lock screen, edge panel','Morph at dot or pill size','Keyguard showing'],['Unfolded, tablet, landscape, DeX','Swipe pages as columns','Window width over 600dp'],['While gaming','Split stage, logs docked','Foreground game'],['History sheet','Timeline','Opening History'],['Morning after a night away','App icon shelf','Screen off over 6h']];
+document.getElementById('sitRows').innerHTML=sit.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+const OK='<span class="st ok">Works</span>',FB='<span class="st fb">Works via fallback</span>',BAD='<span class="st bad">Placeholder</span>',GATE='<span class="st fb">Works, gated</span>';
+const acc=[
+['Collapse the system shade','IStatusBarGovernorPlus.collapse',OK+': direct IPC to collapsePanels','cmd statusbar collapse','Accessibility overlay'],
+['Block system shade from opening','disableExpansion / enableExpansion',FB+': the IPC path passes a null token, which Android likely rejects, so it ends up spawning cmd statusbar','cmd statusbar send-disable-flag (today)','Accessibility overlay over the status bar'],
+['Quick tiles: real list, reorder, add, remove','getCurrentTiles, setTiles, addTile, removeTile, moveTileToPosition',OK+': reads and writes sysui_qs_tiles through the settings provider','settings get/put secure','Own list only'],
+['Click a third-party tile','clickTile',OK+' for TileService components only. System tiles (hotspot, screen record, extra dim, #8) have no click API anywhere','cmd statusbar click-tile','None'],
+['Wi-Fi, BT, data, NFC, brightness, volume, rotate','IDeviceControlPlus',GATE+': mostly svc and settings shell commands; volume is real IPC','The same shell commands','Settings panels'],
+['Airplane mode','setAirplaneModeEnabled','<span class="st bad">Likely broken</span>: writes the setting then sends a protected broadcast that shell may not send, so radios may not react','cmd connectivity airplane-mode','Settings panel'],
+['Foreground app, game detection','IWindowManagerPlus.getVisibleWindows',BAD+': returns a fixed "Active Window" entry','dumpsys activity (slow)','Usage Access, Accessibility events'],
+['Foreground app (workable today)','ITaskManagerPlus.getRecentTasks(1)',OK+': real reflection on IActivityTaskManager; top recent task is a close proxy','dumpsys activity','Usage Access'],
+['Reopen app for a restored card','ITaskManagerPlus.startTaskFromRecents',OK,'am start from the saved Intent','Launch the app'],
+['Open a notification as pop-up / bubble','IWindowManagerPlus.setAsBubble, pinToRegion',BAD+': calls methods Android doesn\'t have; returns void, so failure is invisible','am start --windowingMode 5','Normal launch'],
+['Keep SuperShade alive (#7 #8)','IActivityManagerPlus.setAppStandbyBucket(ACTIVE)',OK+': IPC with am fallback','am set-standby-bucket, deviceidle whitelist','Battery-optimisation prompt'],
+['Grant own special access','IPrivilegedDataSource.setAppOpsMode',GATE+': real IAppOpsService IPC','appops set, pm grant','Manual Settings screens'],
+['Real Wi-Fi SSID (#9)','getSavedWifiNetworks',GATE+': parses dumpsys wifi; gives saved networks, not the connected one','cmd wifi status','Location permission'],
+['Read system notification state','IPrivilegedDataSource.getNotifications','<span class="st fb">Raw text</span>: unparsed dumpsys notification --noredact output','dumpsys notification','NotificationListenerService (already used)'],
+['Sync Later and Vault across devices','IContinuityBridge.syncData',BAD+': depends on a handoff service and a continuity_devices setting that stock Android doesn\'t have','None','Local only']];
+document.getElementById('accRows').innerHTML=acc.map(r=>`<tr><td><b>${r[0]}</b></td><td><code>${r[1]}</code></td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+
+const sugs=[
+['Give disable flags a real token, and add disable2','StatusBarGovernorPlusImpl.disableExpansion',
+'disableExpansion() calls IStatusBarService.disable(what, null, "com.android.shell"). StatusBarManagerService tracks disable flags per token and checks token.isBinderAlive(), so a null token likely throws for any non-zero flag, and every call falls back to spawning `cmd statusbar send-disable-flag`. Suggestion: hold one Binder token per calling app inside the server, pass it to disable(), and linkToDeath the client so the flag clears itself if the client dies (no stuck, unopenable shade). Also expose disable2() so a client can block only the notification shade (DISABLE2_NOTIFICATION_SHADE) and leave system Quick Settings usable, or the reverse.'],
+['Implement getVisibleWindows for real','WindowManagerPlusImpl.getVisibleWindows',
+'getVisibleWindows() currently returns a fixed placeholder ("Active Window", layer 1). Clients such as SuperShade need the focused task\'s package, windowing mode and whether it is fullscreen or immersive, to detect games and full-screen video. Suggestion: use IActivityTaskManager.getFocusedRootTaskInfo() or getTasks(1) and return package, component, windowingMode, isVisible, bounds; or mark the method unsupported until then.'],
+['Make bubble and pin-to-region real, and return success','WindowManagerPlusImpl.setAsBubble, pinToRegion',
+'setAsBubble() looks up setTaskAsBubble / setTaskBubble, which don\'t exist in AOSP, and both methods return void, so callers can\'t tell they did nothing. Suggestion: change the AIDL to return boolean, and implement through ActivityOptions.setLaunchWindowingMode(WINDOWING_MODE_FREEFORM) / setLaunchBounds on startActivityFromRecents, plus Samsung multi-window pop-up where available.'],
+['Add a notification interface','new INotificationManagerPlus',
+'getNotifications() returns raw `dumpsys notification --noredact` text: large, unparsed, and full of every app\'s content. Suggestion: a typed INotificationManagerPlus with (1) getIntentForPendingIntent(PendingIntent) via IActivityManager.getIntentForIntentSender, so apps can save where a notification leads and reopen it after a reboot (check that shell holds GET_INTENT_SENDER_INTENT on Android 16/17); (2) setListenerAccess(component, granted) wrapping `cmd notification allow_listener`; (3) getActiveNotifications() as Bundles with title, text, channel, category, importance, scoped to what the caller may see.'],
+['Fix airplane mode','DeviceControlPlusImpl.setAirplaneModeEnabled',
+'It writes airplane_mode_on, then runs `am broadcast -a android.intent.action.AIRPLANE_MODE`. That is a protected broadcast, which shell likely can\'t send, so the setting may change while the radios don\'t. Suggestion: call ConnectivityManager.setAirplaneMode through IConnectivityManager, or run `cmd connectivity airplane-mode enable|disable` (Android 11+).'],
+['Finer-grained gate for risky binders','RiskyBinderGate',
+'PrivilegedDataSource and DeviceControlPlus are all-or-nothing behind one Developer options switch. An app that only needs setAppOpsMode for itself must ask the user to unlock SMS, contacts and input injection too. Suggestion: per-app, per-method scopes (for example "appops on self only"), an isAllowed(method) query so clients can show an exact message, and a prompt flow like the normal Shizuku permission request.'],
+['Mark Continuity experimental','ContinuityBridgeImpl',
+'listEligibleDevices() and requestHandoff() rely on a "handoff service" and a global setting, continuity_devices, that stock Android doesn\'t provide, so they return empty or false on normal devices. Suggestion: label the interface experimental in the README until a transport exists (Nearby Connections, Wi-Fi Direct, or a server-to-server socket between Shizuku+ devices).'],
+['Use IPC instead of svc where it exists','DeviceControlPlusImpl',
+'Wi-Fi, Bluetooth, data and NFC toggles each spawn an `svc` process. That works but is slow for UIs that toggle often. Suggestion: IWifiManager.setWifiEnabled, IBluetoothManager enable/disable and ITelephony.setDataEnabled via reflection, keeping svc as the fallback. Also consider a float brightness setter (DisplayManager.setBrightness 0..1), since the 0..255 setting is coarse on modern displays.']];
+document.getElementById('sugs').innerHTML=sugs.map((s,i)=>`<div class="sug"><h3>${i+1}. ${s[0]} <code>${s[1]}</code></h3><p>${s[2]}</p><button class="copy" data-i="${i}">Copy as issue</button></div>`).join('');
+document.getElementById('sugs').addEventListener('click',async e=>{const b=e.target.closest('.copy');if(!b)return;const s=sugs[+b.dataset.i];
+ try{await navigator.clipboard.writeText(`## ${s[0]}\n\nWhere: \`${s[1]}\`\n\n${s[2]}\n\nFound while reviewing the Plus API for SuperShade. Read from source, not yet tested on a device.`);b.textContent='Copied'}catch(_){b.textContent='Copy blocked; select the text instead'}});
+
+const fix=[
+['Tapping a notification does nothing (#8)','contentIntent.send() and action.pendingIntent.send() in ShadeViewModel.kt:752, NotificationCard.kt, HeadsUpOverlay.kt, errors caught and dropped','Send with ActivityOptions.setPendingIntentBackgroundActivityStartMode(ALLOWED), required for launches since Android 14, and log failures. Likely cause; confirm on device'],
+['Can\'t dismiss / shade stuck (#5, #8)','FluidSwipeToDismiss, cancelAndRemove','Reproduce on One UI 9; reset the card offset whenever cancelNotification throws or the key is non-clearable'],
+['Removal reason ignored','NotificationCollector overrides onNotificationRemoved(sbn) only','Override the 3-argument version; the Vault needs the reason'],
+['All state in memory','NotificationRepository: pins, snoozes, history','Room database (Vault) with DataStore for settings'],
+['Plus API unused','dev.rikka.shizuku:api:13.1.5','Shizuku+-API; route StatusBarGovernor and TileToggler through Plus stubs first'],
+['Toolchain behind','AGP 8.7, Kotlin 2.1, Compose BOM 2026.02, compileSdk 36','Match ShizukuPlus (AGP 9.4, version catalog, compileSdk 37); needed for current M3 Expressive motion and shape APIs'],
+['Hard-coded strings, 12h clock (#9)','UI layer','strings.xml extraction; DateFormat.is24HourFormat']];
+document.getElementById('fixRows').innerHTML=fix.map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+const ph=[
+['0 · Foundation','Fix tap and dismiss (#5 #8)','3-arg removal callback, error logging','Toolchain and Shizuku+-API swap; use the Works rows first, handle the gate','strings.xml, 24h clock, SSID'],
+['1 · Vault','Room store and image cache','Reboot detection, 2-min grace, Restored cards','Intent capture in ShadeCommanderService','Later shelf, immune to Clear all'],
+['2 · Two axes','Intent classifier: act, mixed, log','Topics: your six plus Games','Prioritized/chronological and split/combined toggles','Gaming mode'],
+['3 · Organic UI','Layout as a third setting; morph and split stage first','Shape morph with pinch, pop-out faces','Then shelf, pages, timeline','Liquid merge, drop-in, haptic textures'],
+['4 · Status bar and beyond','Live pill and pull-to-morph','Experimental: bubble field (see archive)','Live Updates rendering','Continuity sync of Later']];
+document.getElementById('phases').innerHTML=ph.map(p=>`<div class="ph"><h3>${p[0]}</h3><ul>${p.slice(1).map(i=>`<li>${i}</li>`).join('')}</ul></div>`).join('');
+}
+</script>
+</body>
+</html>

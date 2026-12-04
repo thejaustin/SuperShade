@@ -297,7 +297,7 @@ class ShadeSettings(private val context: Context) {
             "frosted" -> 0.78f
             "liquid" -> 0.68f
             "transparent" -> 0.50f
-            else -> 0.90f
+            else -> 0.78f
         }
     }
 

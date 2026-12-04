@@ -39,6 +39,7 @@ class PullGestureDetector(
     private var startX = 0f
     private var startY = 0f
     private var pullOriginY = 0f
+    private var lastDistance = 0f
     private var pulling = false
     private var scrubbing = false
     private var lastBrightnessStep = -1
@@ -84,7 +85,10 @@ class PullGestureDetector(
                     onPull(0f)
                     onOpen(expandQsFor(view))
                 }
-                if (pulling) onPull((event.rawY - pullOriginY).coerceAtLeast(0f))
+                if (pulling) {
+                    lastDistance = (event.rawY - pullOriginY).coerceAtLeast(0f)
+                    onPull(lastDistance)
+                }
                 return true
             }
 
@@ -103,8 +107,19 @@ class PullGestureDetector(
         return false
     }
 
+    /**
+     * The window delivering this gesture is going away, so its finger-up will never arrive.
+     * Settle a pull in progress where the finger last was. Holding still is not a reason:
+     * only a lift, a cancel or this ends a pull.
+     */
+    fun abandon() {
+        if (pulling) onRelease(lastDistance, 0f)
+        reset()
+    }
+
     private fun reset() {
         pulling = false
+        lastDistance = 0f
         scrubbing = false
         lastBrightnessStep = -1
         tracker?.recycle()

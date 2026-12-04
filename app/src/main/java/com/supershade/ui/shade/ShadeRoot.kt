@@ -124,7 +124,6 @@ import com.supershade.ui.theme.PureMaterialShadeTheme
 import com.supershade.ui.theme.ShadeTheme
 import com.supershade.viewmodel.ShadeViewModel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -287,16 +286,6 @@ fun ShadeRoot(
             // Rubber band: diminishing extra stretch, capped at ~5% of the screen.
             val extra = (progress - 1f) * pullRangePx
             screenHeightPx * 0.05f * (1f - 1f / (1f + extra / (screenHeightPx * 0.15f)))
-        }
-    }
-    // Watchdog: a pull whose finger-up never arrived (the strip window was replaced
-    // mid-gesture, say) would leave the shade parked off screen. Settle it as a release.
-    LaunchedEffect(Unit) {
-        viewModel.pull.collectLatest { p ->
-            if (p is ShadePull.Dragging) {
-                delay(1500L)
-                viewModel.pullRelease(p.distancePx, 0f)
-            }
         }
     }
     LaunchedEffect(Unit) {

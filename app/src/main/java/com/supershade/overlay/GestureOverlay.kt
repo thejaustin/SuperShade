@@ -89,6 +89,10 @@ class GestureOverlay(
                 if (event.actionMasked == MotionEvent.ACTION_DOWN && isShadeOpen()) return@setOnTouchListener false
                 detector.onTouch(v, event)
             }
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) = detector.abandon()
+            })
         }
         overlayView = view
         try {

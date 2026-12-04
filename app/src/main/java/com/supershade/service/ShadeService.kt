@@ -171,6 +171,8 @@ class ShadeService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_OPEN_SHADE) {
             val expandQs = intent.getBooleanExtra(EXTRA_EXPAND_QS, false)
+            // Not a finger pull: clear any leftover pull so the shade slides in visibly.
+            shadeViewModel.pullConsumed()
             shadeViewModel.open(expandQs)
         }
         return START_STICKY

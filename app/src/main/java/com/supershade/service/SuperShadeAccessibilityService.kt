@@ -175,7 +175,7 @@ class SuperShadeAccessibilityService : AccessibilityService() {
         val detector = com.supershade.overlay.PullGestureDetector(
             context = this,
             splitGestureMode = { currentSplitGestureMode },
-            onOpen = { expandQs -> openSuperShade(expandQs) },
+            onOpen = { expandQs -> openSuperShade(expandQs, fromPull = true) },
             onPull = { d -> shadeViewModel.pullDrag(d) },
             onRelease = { d, v -> shadeViewModel.pullRelease(d, v) },
             onBrightness = { level -> scope.launch(Dispatchers.IO) { brightnessRepo.set(level) } },
@@ -371,7 +371,13 @@ class SuperShadeAccessibilityService : AccessibilityService() {
         openSuperShade(expandQs = false)
     }
 
-    private fun openSuperShade(expandQs: Boolean = false) {
+    /**
+     * @param fromPull true when a finger on the status bar is driving the shade. Every other
+     * open (shortcut, OHO+, key, system-shade redirect) clears any leftover pull first: a
+     * pull stuck in Dragging would park the shade just above the screen, open but invisible.
+     */
+    private fun openSuperShade(expandQs: Boolean = false, fromPull: Boolean = false) {
+        if (!fromPull) shadeViewModel.pullConsumed()
         // Collapse native system panel via Shizuku without injecting synthetic BACK keycodes
         scope.launch {
             governor.collapse()
@@ -416,7 +422,20 @@ class SuperShadeAccessibilityService : AccessibilityService() {
      */
     fun openSuperShadeFromReceiver(expandQs: Boolean = false) {
         if (!isSuperShadeActive) return
-        if (shadeViewModel.state.value.isOpen) return
+        // App overlays draw under the lock screen, so opening here would leave an invisible
+        // shade that swallows the next open.
+        val keyguard = getSystemService(android.app.KeyguardManager::class.java)
+        if (keyguard?.isKeyguardLocked == true) {
+            android.util.Log.d("SuperShadeA11y", "Shortcut open skipped: device is locked")
+            return
+        }
+        val s = shadeViewModel.state.value
+        if (s.isOpen && shadeWindowManager.isShowing()) {
+            // Already up: a gesture for the other panel switches to it.
+            if (s.isQsExpanded != expandQs) shadeViewModel.setQsExpanded(expandQs)
+            return
+        }
+        android.util.Log.d("SuperShadeA11y", "Shortcut open (expandQs=$expandQs, wasOpen=${s.isOpen})")
         openSuperShade(expandQs)
     }
 

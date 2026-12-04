@@ -146,6 +146,8 @@
         <activity
             android:name=".ui.shortcut.OpenNotificationShadeActivity"
             android:exported="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
             android:label="SuperShade Notifications"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"
@@ -163,6 +165,8 @@
         <activity
             android:name=".ui.shortcut.OpenQuickSettingsActivity"
             android:exported="true"
+            android:taskAffinity=""
+            android:launchMode="singleInstance"
             android:label="SuperShade Quick Settings"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"

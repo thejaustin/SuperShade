@@ -45,6 +45,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.Smartphone
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeMute
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -201,7 +207,7 @@ fun AudioOutputChip(
     val context = LocalContext.current
     val haptics = LocalSuperHaptics.current ?: remember(context) { SuperHaptics(context) }
     val audioManager = remember { context.getSystemService(AudioManager::class.java) }
-    val (currentOutput, outputIcon) = remember(audioManager, packageName) {
+    val (fallbackOutput, fallbackIcon) = remember(audioManager, packageName) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 val devices = audioManager?.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
@@ -253,27 +259,50 @@ fun AudioOutputChip(
         else -> Color.White.copy(alpha = 0.15f)
     }
 
+    val governor: com.supershade.shizuku.StatusBarGovernor = org.koin.compose.koinInject()
+    val shadeViewModel: com.supershade.viewmodel.ShadeViewModel = org.koin.compose.koinInject()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var outputs by remember(packageName) { mutableStateOf<List<com.supershade.shizuku.StatusBarGovernor.AudioOutput>?>(null) }
+    var menuOpen by remember { mutableStateOf(false) }
+    // The router knows where this app is really playing; AudioManager only knows what's connected.
+    androidx.compose.runtime.LaunchedEffect(packageName) {
+        outputs = governor.listAudioOutputs(packageName)
+    }
+    val selectedOutput = outputs?.firstOrNull { it.selected }
+    val currentOutput = selectedOutput?.let { if (it.isSpeaker) "Phone Speaker" else it.name } ?: fallbackOutput
+    val outputIcon = selectedOutput?.let { outputIconFor(it) } ?: fallbackIcon
+
+    fun openOutputPanel() {
+        try {
+            context.startActivity(Intent("com.android.settings.panel.action.MEDIA_OUTPUT").apply {
+                putExtra("com.android.settings.panel.extra.PACKAGE_NAME", packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            })
+        } catch (_: Exception) {
+            try {
+                context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {}
+        }
+        shadeViewModel.close()
+    }
+
+    Box(modifier = modifier) {
     Surface(
         onClick = {
             haptics.sheetDetent()
-            try {
-                val intent = Intent("com.android.settings.panel.action.MEDIA_OUTPUT").apply {
-                    putExtra("com.android.settings.panel.extra.PACKAGE_NAME", packageName)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            scope.launch {
+                // A drop-down like the system shade's; the full panel only if Shizuku can't route.
+                val list = governor.listAudioOutputs(packageName)
+                if (list.isNullOrEmpty()) openOutputPanel() else {
+                    outputs = list
+                    menuOpen = true
                 }
-                context.startActivity(intent)
-            } catch (_: Exception) {
-                try {
-                    context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    })
-                } catch (_: Exception) {}
             }
         },
         shape = chipShape,
         color = chipBg,
         border = chipBorder,
-        modifier = modifier.height(28.dp),
+        modifier = Modifier.height(28.dp),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -311,6 +340,63 @@ fun AudioOutputChip(
                 modifier = Modifier.size(13.dp),
             )
         }
+    }
+
+    androidx.compose.material3.DropdownMenu(
+        expanded = menuOpen,
+        onDismissRequest = { menuOpen = false },
+    ) {
+        outputs.orEmpty().forEach { out ->
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(if (out.isSpeaker) "Phone speaker" else out.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(outputIconFor(out), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                trailingIcon = if (out.selected) {
+                    { Icon(Icons.Default.Check, contentDescription = "Playing here", modifier = Modifier.size(18.dp)) }
+                } else null,
+                onClick = {
+                    menuOpen = false
+                    if (!out.selected) {
+                        haptics.tileToggleOn()
+                        scope.launch {
+                            if (governor.selectAudioOutput(packageName, out.id)) {
+                                kotlinx.coroutines.delay(700L)
+                                outputs = governor.listAudioOutputs(packageName)
+                            } else {
+                                openOutputPanel()
+                            }
+                        }
+                    }
+                },
+            )
+        }
+        androidx.compose.material3.HorizontalDivider()
+        if (selectedOutput?.isBluetooth == true) {
+            val buds = remember { com.supershade.util.BudsSettings.pluginPackage(context) }
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(if (buds != null) "${selectedOutput.name} settings" else "Bluetooth settings", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                onClick = {
+                    menuOpen = false
+                    scope.launch {
+                        if (buds == null || !com.supershade.util.BudsSettings.open(context, buds, governor)) {
+                            try {
+                                context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            } catch (_: Exception) {}
+                        }
+                        shadeViewModel.close()
+                    }
+                },
+            )
+        }
+        androidx.compose.material3.DropdownMenuItem(
+            text = { Text("More output options") },
+            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null, modifier = Modifier.size(18.dp)) },
+            onClick = {
+                menuOpen = false
+                openOutputPanel()
+            },
+        )
+    }
     }
 }
 
@@ -2076,8 +2162,17 @@ fun MediaCard(
     modifier: Modifier = Modifier,
     mediaCollapsed: Boolean = false,
     onToggleCollapse: () -> Unit = {},
+    onOpenApp: (() -> Unit)? = null,
 ) {
     val theme = LocalShadeTheme.current
+    // Tapping the card anywhere that isn't a control opens the player, like the system shade.
+    // Buttons, the scrubber and the output chip handle their own touches first.
+    val modifier = if (onOpenApp == null) modifier else modifier.clickable(
+        interactionSource = null,
+        indication = null,
+        onClickLabel = "Open app",
+        onClick = onOpenApp,
+    )
     when (theme) {
         is ShadeTheme.Pixel -> {
             PixelMediaCard(
@@ -2140,4 +2235,11 @@ fun MediaCard(
             )
         }
     }
+}
+
+private fun outputIconFor(out: com.supershade.shizuku.StatusBarGovernor.AudioOutput): androidx.compose.ui.graphics.vector.ImageVector = when {
+    out.isSpeaker -> Icons.Default.Smartphone
+    out.isBluetooth || out.type == com.supershade.shizuku.StatusBarGovernor.AudioOutput.TYPE_WIRED_HEADSET ||
+        out.type == com.supershade.shizuku.StatusBarGovernor.AudioOutput.TYPE_WIRED_HEADPHONES -> Icons.Default.Headphones
+    else -> Icons.Default.Cast
 }

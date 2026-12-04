@@ -123,6 +123,7 @@ class MediaRepository(private val context: Context) {
             packageName = controller.packageName ?: "",
             duration = meta.getLong(MediaMetadata.METADATA_KEY_DURATION),
             position = controller.playbackState?.position ?: 0L,
+            sessionActivity = controller.sessionActivity,
         )
     }
 }

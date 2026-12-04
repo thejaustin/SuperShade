@@ -25,6 +25,10 @@
 
     <!-- Package visibility for ShizukuPlus and Shizuku managers -->
     <queries>
+        <!-- Galaxy Buds plugins (Galaxy Wearable), for the media output menu's settings link. -->
+        <intent>
+            <action android:name="com.samsung.accessory.hearablemgr.ACTION_START_BUDS_UNITE_APPLICATION" />
+        </intent>
         <package android:name="af.shizuku.plus.api" />
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="moe.shizuku.manager" />

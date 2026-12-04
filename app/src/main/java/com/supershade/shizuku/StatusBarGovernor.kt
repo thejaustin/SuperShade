@@ -139,6 +139,41 @@ class StatusBarGovernor(
         } catch (e: Exception) { "" }
     }
 
+    /** A place [pkg]'s media can play: phone speaker, earbuds, a cast device. */
+    data class AudioOutput(val id: String, val name: String, val type: Int, val selected: Boolean) {
+        val isBluetooth get() = type == TYPE_BLUETOOTH_A2DP || type == TYPE_BLE_HEADSET || type == TYPE_HEARING_AID
+        val isSpeaker get() = type == TYPE_BUILTIN_SPEAKER
+
+        companion object {
+            // MediaRoute2Info.TYPE_* values (API 34 constants, kept here for older SDK stubs).
+            const val TYPE_BUILTIN_SPEAKER = 2
+            const val TYPE_WIRED_HEADSET = 3
+            const val TYPE_WIRED_HEADPHONES = 4
+            const val TYPE_BLUETOOTH_A2DP = 8
+            const val TYPE_HEARING_AID = 23
+            const val TYPE_BLE_HEADSET = 26
+        }
+    }
+
+    /** Outputs for the app playing [pkg], or null when the Shizuku helper isn't available. */
+    suspend fun listAudioOutputs(pkg: String): List<AudioOutput>? = withContext(Dispatchers.IO) {
+        val c = commander ?: run { bindService(); return@withContext null }
+        try {
+            val arr = org.json.JSONArray(c.listAudioOutputs(pkg))
+            List(arr.length()) { i ->
+                val o = arr.getJSONObject(i)
+                AudioOutput(o.getString("id"), o.getString("name"), o.getInt("type"), o.getBoolean("selected"))
+            }
+        } catch (e: Exception) {
+            android.util.Log.w("StatusBarGovernor", "listAudioOutputs failed", e)
+            null
+        }
+    }
+
+    suspend fun selectAudioOutput(pkg: String, routeId: String): Boolean = withContext(Dispatchers.IO) {
+        try { commander?.selectAudioOutput(pkg, routeId) == true } catch (_: Exception) { false }
+    }
+
     fun runShellBlocking(vararg args: String): Boolean {
         return try {
             if (!connector.hasPermission()) return false

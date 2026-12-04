@@ -780,6 +780,14 @@ class ShadeViewModel(
 
     // --- Media transport controls ---
 
+    /** Opens the app that's playing, like tapping the system shade's media player. */
+    fun openMediaApp() {
+        val media = state.value.media ?: return
+        if (media.packageName.isBlank()) return
+        com.supershade.util.PendingIntents.openNotification(context, media.sessionActivity, media.packageName)
+        close()
+    }
+
     fun mediaPlayPause() {
         val current = state.value.media
         if (current?.customPlayPauseAction != null) {

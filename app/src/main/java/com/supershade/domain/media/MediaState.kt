@@ -14,4 +14,6 @@ data class MediaState(
     val isRecording: Boolean = false,
     val customPlayPauseAction: (() -> Unit)? = null,
     val customStopAction: (() -> Unit)? = null,
+    /** The player's own "open me" intent (MediaSession sessionActivity), as the system shade uses. */
+    val sessionActivity: android.app.PendingIntent? = null,
 )

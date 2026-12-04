@@ -201,11 +201,13 @@ fun ShadeRoot(
     }
 
     val coroutineScope = rememberCoroutineScope()
-    val dragOffset = remember { Animatable(0f) }
     val horizontalPanOffset = remember { Animatable(0f) }
     val density = LocalDensity.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
     val screenHeightPx = with(density) { screenHeightDp.toPx() }.coerceAtLeast(1f)
+    // Starts hidden: a pull or the slide-in brings it down. Starting at 0 drew one frame of the
+    // fully open shade before a pull took over, which looked like a jump.
+    val dragOffset = remember { Animatable(-screenHeightPx) }
     val dismissThresholdPx = with(density) { 96.dp.toPx() }
     val velocityThresholdPxPerSec = with(density) { 850.dp.toPx() }
     val maxHorizontalPanPx = with(density) { 60.dp.toPx() }
@@ -275,20 +277,12 @@ fun ShadeRoot(
         }
     }
 
-    // Status-bar pull: the shade tracks the finger, then settles with the release velocity.
-    // Fully open after pulling ~45% of the screen; past that it stretches a little.
-    val pullRangePx = screenHeightPx * 0.45f
+    // Status-bar pull: the shade's bottom edge stays under the finger (1:1, like the system
+    // shade), then settles with the release velocity. Past ~20% of the screen, or flicked down,
+    // it opens the rest of the way.
+    val pullOpenFraction = 0.20f
     val flingPxPerSec = with(density) { 600.dp.toPx() }
-    fun pullOffsetFor(distance: Float): Float {
-        val progress = distance / pullRangePx
-        return if (progress <= 1f) {
-            -screenHeightPx * (1f - progress)
-        } else {
-            // Rubber band: diminishing extra stretch, capped at ~5% of the screen.
-            val extra = (progress - 1f) * pullRangePx
-            screenHeightPx * 0.05f * (1f - 1f / (1f + extra / (screenHeightPx * 0.15f)))
-        }
-    }
+    fun pullOffsetFor(distance: Float): Float = (distance - screenHeightPx).coerceAtMost(0f)
     // A tile opened another screen: slide away so it isn't hidden behind the shade.
     LaunchedEffect(Unit) {
         viewModel.dismissRequests.collect {
@@ -304,8 +298,8 @@ fun ShadeRoot(
                 is ShadePull.Released -> {
                     dragOffset.snapTo(pullOffsetFor(p.distancePx))
                     val v = p.velocityPxPerSec
-                    val progress = p.distancePx / pullRangePx
-                    val open = v > flingPxPerSec || (v > -flingPxPerSec && progress > 0.30f)
+                    val progress = p.distancePx / screenHeightPx
+                    val open = v > flingPxPerSec || (v > -flingPxPerSec && progress > pullOpenFraction)
                     viewModel.pullConsumed()
                     if (open) {
                         haptics.sheetSnap(expanded = true)
@@ -327,11 +321,25 @@ fun ShadeRoot(
     val isTogether = state.splitGestureMode.isTogether
     val activePanel = state.activePanel
 
+    // Overscroll pull: swiping up past the end of a list lifts the shade with the finger,
+    // like the system shade. These track it synchronously (snapTo runs a frame later).
+    var overscrollPulling by remember { mutableStateOf(false) }
+    var overscrollTarget by remember { mutableStateOf(0f) }
+
     val nestedScrollConnection = remember(isTogether, isQsExpanded, activePanel, isEditingTiles) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 if (isEditingTiles) return Offset.Zero
                 val dy = available.y
+                // Shade already lifted by an overscroll: moving back down lowers the shade
+                // first, before the list scrolls.
+                if (overscrollPulling && dy > 0f && source == NestedScrollSource.UserInput) {
+                    val next = (overscrollTarget + dy).coerceAtMost(0f)
+                    val used = next - overscrollTarget
+                    overscrollTarget = next
+                    coroutineScope.launch { dragOffset.snapTo(next) }
+                    return Offset(0f, used)
+                }
                 // Swiping UP in Together mode while Quick Settings is expanded:
                 if (dy < -12f && isTogether && isQsExpanded) {
                     haptics.sheetDetent()
@@ -344,6 +352,19 @@ fun ShadeRoot(
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
                 if (isEditingTiles) return Offset.Zero
                 val dy = available.y
+                // The list hit its end while the finger keeps going up: lift the shade 1:1.
+                if (dy < 0f && source == NestedScrollSource.UserInput && isSettled) {
+                    if (!overscrollPulling) {
+                        overscrollPulling = true
+                        overscrollTarget = dragOffset.value.coerceAtMost(0f)
+                    }
+                    val before = overscrollTarget
+                    overscrollTarget = (overscrollTarget + dy).coerceAtLeast(-screenHeightPx)
+                    if (before >= -dismissThresholdPx && overscrollTarget < -dismissThresholdPx) haptics.sheetDetent()
+                    val next = overscrollTarget
+                    coroutineScope.launch { dragOffset.snapTo(next) }
+                    return Offset(0f, dy)
+                }
                 // Pulled down in Together mode: expand Quick Settings
                 if (dy > 20f && isTogether && !isQsExpanded) {
                     haptics.sheetDetent()
@@ -354,7 +375,28 @@ fun ShadeRoot(
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                return Velocity.Zero
+                if (!overscrollPulling) return Velocity.Zero
+                overscrollPulling = false
+                val v = available.y
+                val lifted = overscrollTarget
+                overscrollTarget = 0f
+                val close = lifted < -dismissThresholdPx || (v < -velocityThresholdPxPerSec && lifted < -(16f * density.density))
+                if (close) {
+                    haptics.sheetDetent()
+                    try {
+                        dragOffset.animateTo(
+                            -screenHeightPx,
+                            spring(dampingRatio = 0.88f, stiffness = 480f),
+                            initialVelocity = v.coerceIn(-5000f * density.density, -600f * density.density),
+                        )
+                    } finally {
+                        onDismiss()
+                    }
+                } else {
+                    dragOffset.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 460f), initialVelocity = v)
+                }
+                // The list doesn't fling on top of the shade's own motion.
+                return available
             }
 
             // No onPostFling: it used to spring the panel back to 0 whenever it was above rest,
@@ -764,6 +806,7 @@ fun ShadeRoot(
                                                 onSeek = { viewModel.mediaSeek(it) },
                                                 mediaCollapsed = mediaCollapsed,
                                                 onToggleCollapse = { mediaCollapsed = !mediaCollapsed },
+                                                modifier = Modifier.openMediaOnTap { viewModel.openMediaApp() },
                                             )
                                     }
                                 } else {
@@ -870,6 +913,7 @@ fun ShadeRoot(
                                                 onSeek = { viewModel.mediaSeek(it) },
                                                 mediaCollapsed = mediaCollapsed,
                                                 onToggleCollapse = { mediaCollapsed = !mediaCollapsed },
+                                                onOpenApp = { viewModel.openMediaApp() },
                                             )
                                     }
                                 }
@@ -961,6 +1005,7 @@ fun ShadeRoot(
                                                 onSeek = { viewModel.mediaSeek(it) },
                                                 mediaCollapsed = mediaCollapsed,
                                                 onToggleCollapse = { mediaCollapsed = !mediaCollapsed },
+                                                modifier = Modifier.openMediaOnTap { viewModel.openMediaApp() },
                                             )
                                         } else {
                                             MediaCard(
@@ -971,6 +1016,7 @@ fun ShadeRoot(
                                                 onSeek = { viewModel.mediaSeek(it) },
                                                 mediaCollapsed = mediaCollapsed,
                                                 onToggleCollapse = { mediaCollapsed = !mediaCollapsed },
+                                                onOpenApp = { viewModel.openMediaApp() },
                                             )
                                         }
                                     }
@@ -1067,6 +1113,7 @@ fun ShadeRoot(
                                                 onSeek = { viewModel.mediaSeek(it) },
                                                 mediaCollapsed = mediaCollapsed,
                                                 onToggleCollapse = { mediaCollapsed = !mediaCollapsed },
+                                                modifier = Modifier.openMediaOnTap { viewModel.openMediaApp() },
                                             )
                                         }
                                     } else {
@@ -1141,6 +1188,7 @@ fun ShadeRoot(
                                                 onSeek = { viewModel.mediaSeek(it) },
                                                 mediaCollapsed = mediaCollapsed,
                                                 onToggleCollapse = { mediaCollapsed = !mediaCollapsed },
+                                                onOpenApp = { viewModel.openMediaApp() },
                                             )
                                         }
                                     }
@@ -1413,3 +1461,11 @@ fun ShadeRoot(
         }
     }
 }
+
+/** Taps on the media card that no control handles open the playing app. */
+private fun Modifier.openMediaOnTap(onOpen: () -> Unit): Modifier = clickable(
+    interactionSource = null,
+    indication = null,
+    onClickLabel = "Open app",
+    onClick = onOpen,
+)

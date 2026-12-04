@@ -356,12 +356,9 @@ fun ShadeRoot(
                 return Velocity.Zero
             }
 
-            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-                if (dragOffset.value < 0f) {
-                    dragOffset.animateTo(0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
-                }
-                return Velocity.Zero
-            }
+            // No onPostFling: it used to spring the panel back to 0 whenever it was above rest,
+            // which is exactly where a drag-to-close leaves it. The list's fling ended a moment
+            // after release and cancelled the close animation, so the shade dropped back in.
         }
     }
 
@@ -580,12 +577,16 @@ fun ShadeRoot(
                                                     } else {
                                                         haptics.sheetDetent()
                                                         coroutineScope.launch {
-                                                            dragOffset.animateTo(
-                                                                targetValue = -screenHeightPx,
-                                                                animationSpec = spring(dampingRatio = 0.88f, stiffness = 480f),
-                                                                initialVelocity = velocity.coerceIn(-5000f * px, -600f * px),
-                                                            )
-                                                            onDismiss()
+                                                            // Close even if another animation interrupts this one.
+                                                            try {
+                                                                dragOffset.animateTo(
+                                                                    targetValue = -screenHeightPx,
+                                                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 480f),
+                                                                    initialVelocity = velocity.coerceIn(-5000f * px, -600f * px),
+                                                                )
+                                                            } finally {
+                                                                onDismiss()
+                                                            }
                                                         }
                                                     }
                                                 } else if (target > 0f) {

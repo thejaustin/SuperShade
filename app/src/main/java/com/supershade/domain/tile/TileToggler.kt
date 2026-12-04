@@ -12,6 +12,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import android.os.PowerManager
 
 class TileToggler(
     private val context: Context,
@@ -30,7 +31,17 @@ class TileToggler(
             }
         }
     }
-    suspend fun toggle(tile: TileDefinition) {
+    /** Set when a toggle had to open a screen outside SuperShade, which the shade should get out of. */
+    @Volatile private var leftShade = false
+
+    /** Toggles [tile]. Returns true if it opened another screen, so the shade should close. */
+    suspend fun toggle(tile: TileDefinition): Boolean {
+        leftShade = false
+        toggleTile(tile)
+        return leftShade
+    }
+
+    private suspend fun toggleTile(tile: TileDefinition) {
         val id = tile.id.lowercase()
         val newState = !tile.isActive
 
@@ -108,16 +119,7 @@ class TileToggler(
                 }
 
                 // Battery / Power Saver mode
-                id.contains("battery") || id.contains("batterymode") -> {
-                    if (governor.canRunPrivileged) {
-                        governor.runShell("cmd", "power", "set-mode", if (newState) "1" else "0")
-                    } else {
-                        val intent = Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        try { context.startActivity(intent) } catch (_: Exception) { openSettings(tile) }
-                    }
-                    tileRepo?.reload()
-                }
+                id.contains("battery") || id.contains("batterymode") -> setBatterySaver(tile, newState)
 
                 // Master Sync: direct ContentResolver
                 id.contains("sync") -> {
@@ -239,13 +241,7 @@ class TileToggler(
                 }
 
                 // Battery Saver: Shizuku privileged or battery settings
-                id.contains("battery") || id.contains("batterymode") -> {
-                    if (governor.canRunPrivileged) {
-                        governor.setBatterySaver(newState)
-                    } else {
-                        openSettings(tile)
-                    }
-                }
+                id.contains("battery") || id.contains("batterymode") -> setBatterySaver(tile, newState)
 
                 // Extra Dim / Reduce Bright Colors
                 id.contains("reducebright") || id.contains("extradim") -> {
@@ -427,14 +423,43 @@ class TileToggler(
             id.contains("dnd") || id.contains("donotdisturb") -> {
                 governor.runShell("cmd", "notification", "set_dnd", if (newState) "on" else "off")
             }
-            id.contains("battery") || id.contains("batterymode") -> {
-                governor.runShell("cmd", "power", "set-mode", if (newState) "1" else "0")
-            }
+            id.contains("battery") || id.contains("batterymode") -> setBatterySaver(tile, newState)
             else -> {
                 val component = tile.componentName ?: tile.id
                 governor.clickTile(component)
             }
         }
+    }
+
+    /**
+     * Battery saver. The system switch is tried first, then checked: on Samsung, Device Care owns
+     * Power saving, and Android's battery saver state machine can also refuse manual changes
+     * (stuck in PENDING_STICKY_ON after charging). If the mode didn't change, open the power
+     * mode screen so one tap finishes the job, and tell the shade to get out of the way.
+     */
+    private suspend fun setBatterySaver(tile: TileDefinition, on: Boolean) {
+        val pm = context.getSystemService(PowerManager::class.java)
+        if (governor.canRunPrivileged) {
+            governor.setBatterySaver(on)
+            delay(700L)
+            if (pm?.isPowerSaveMode == on) {
+                tileRepo?.reload()
+                return
+            }
+            android.util.Log.w("TileToggler", "Battery saver did not switch to $on; opening power mode settings")
+        }
+        val screens = listOf(
+            Intent("com.samsung.android.sm.ACTION_POWER_MODE_SETTINGS"),
+            Intent(Settings.ACTION_BATTERY_SAVER_SETTINGS),
+        )
+        val opened = screens.any { intent ->
+            try {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
+            } catch (_: Exception) { false }
+        }
+        if (opened) leftShade = true else openSettings(tile)
+        // Undo the optimistic flip: show what the system actually has.
+        tileRepo?.reload()
     }
 
     private fun openSettings(tile: TileDefinition) {

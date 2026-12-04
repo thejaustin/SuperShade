@@ -288,6 +288,13 @@ fun ShadeRoot(
             screenHeightPx * 0.05f * (1f - 1f / (1f + extra / (screenHeightPx * 0.15f)))
         }
     }
+    // A tile opened another screen: slide away so it isn't hidden behind the shade.
+    LaunchedEffect(Unit) {
+        viewModel.dismissRequests.collect {
+            dragOffset.animateTo(-screenHeightPx, tween(180))
+            onDismiss()
+        }
+    }
     LaunchedEffect(Unit) {
         viewModel.pull.collect { p ->
             when (p) {
@@ -476,6 +483,10 @@ fun ShadeRoot(
                                     var hasFiredDismissThresholdHaptic = false
                                     val tracker = VelocityTracker()
                                     tracker.addPosition(down.uptimeMillis, down.position)
+                                    // Where this gesture wants the panel. Each move builds on this
+                                    // instead of dragOffset.value, which lags while snapTo calls are
+                                    // still queued; reading it made the panel jump back and forth.
+                                    var target = dragOffset.value
 
                                     val isTouchInHomeBarZone = down.position.y >= (size.height - bottomHomeZonePx)
                                     val hasNotifications = state.visibleNotifications.isNotEmpty()
@@ -523,7 +534,7 @@ fun ShadeRoot(
                                             val isDominantVertical = isTouchInHomeBarZone || kotlin.math.abs(dy) > kotlin.math.abs(dx) * slopeMin
                                             if (isDominantVertical && (dy < -4f || dy > 4f || dragOffset.value != 0f)) {
                                                 totalDy = dy
-                                                val currentVal = dragOffset.value
+                                                val currentVal = target
                                                 val nextVal = if (deltaY > 0f && currentVal >= 0f) {
                                                     // Downward rubber-banding when pulled past resting position
                                                     (currentVal + deltaY * 0.32f).coerceIn(0f, 64f * px)
@@ -538,6 +549,7 @@ fun ShadeRoot(
                                                 } else if (nextVal >= -threshold * 0.8f) {
                                                     hasFiredDismissThresholdHaptic = false
                                                 }
+                                                target = nextVal
                                                 coroutineScope.launch {
                                                     dragOffset.snapTo(nextVal)
                                                 }
@@ -546,20 +558,20 @@ fun ShadeRoot(
                                             if (!change.pressed) {
                                                 val velocity = tracker.calculateVelocity().y
                                                 val isFlingUp = if (isTouchInHomeBarZone) {
-                                                    velocity < -360f * px && (totalDy < -(10f * px) || dragOffset.value < -(10f * px))
+                                                    velocity < -360f * px && (totalDy < -(10f * px) || target < -(10f * px))
                                                 } else {
-                                                    velocity < -velocityThresholdPxPerSec && (totalDy < -(18f * px) || dragOffset.value < -(18f * px))
+                                                    velocity < -velocityThresholdPxPerSec && (totalDy < -(18f * px) || target < -(18f * px))
                                                 }
                                                 val isPulledPastThreshold = if (isTouchInHomeBarZone) {
-                                                    dragOffset.value < -(32f * px) || -totalDy >= (32f * px)
+                                                    target < -(32f * px) || -totalDy >= (32f * px)
                                                 } else {
-                                                    dragOffset.value < -dismissThresholdPx || -totalDy >= minSwipeUp
+                                                    target < -dismissThresholdPx || -totalDy >= minSwipeUp
                                                 }
 
                                                 if (isFlingUp || isPulledPastThreshold) {
                                                     consumed = true
                                                     change.consume()
-                                                    if (!isTouchInHomeBarZone && isTogether && isQsExpanded && velocity > -1600f * px && dragOffset.value > -screenHeightPx * 0.35f) {
+                                                    if (!isTouchInHomeBarZone && isTogether && isQsExpanded && velocity > -1600f * px && target > -screenHeightPx * 0.35f) {
                                                         haptics.sheetDetent()
                                                         coroutineScope.launch {
                                                             viewModel.setQsExpanded(false)
@@ -576,11 +588,11 @@ fun ShadeRoot(
                                                             onDismiss()
                                                         }
                                                     }
-                                                } else if (dragOffset.value > 0f) {
+                                                } else if (target > 0f) {
                                                     coroutineScope.launch {
                                                         dragOffset.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow))
                                                     }
-                                                } else if (dragOffset.value < 0f) {
+                                                } else if (target < 0f) {
                                                     coroutineScope.launch {
                                                         dragOffset.animateTo(0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow))
                                                     }
@@ -1256,7 +1268,6 @@ fun ShadeRoot(
                         }
 
                         // Bottom drag-handle — swipe up to dismiss with spring physics, or tap for fast quick-close
-                        var hasHandleFiredHaptic by remember { mutableStateOf(false) }
                         val handlePullProgress = (-dragOffset.value / dismissThresholdPx).coerceIn(0f, 1.5f)
                         val animatedHandleWidth by animateDpAsState(
                             targetValue = (44 + 24 * handlePullProgress).dp,
@@ -1283,47 +1294,10 @@ fun ShadeRoot(
                                         onDismiss()
                                     }
                                 }
-                                .padding(vertical = 10.dp)
-                                .draggable(
-                                    orientation = Orientation.Vertical,
-                                    enabled = isSettled && !isEditingTiles,
-                                    state = rememberDraggableState { delta ->
-                                        coroutineScope.launch {
-                                            val next = (dragOffset.value + delta).coerceAtMost(0f)
-                                            if (next < -dismissThresholdPx && !hasHandleFiredHaptic) {
-                                                haptics.sheetDetent()
-                                                hasHandleFiredHaptic = true
-                                            } else if (next >= -dismissThresholdPx * 0.8f) {
-                                                hasHandleFiredHaptic = false
-                                            }
-                                            dragOffset.snapTo(next)
-                                        }
-                                    },
-                                    onDragStopped = { velocity ->
-                                        hasHandleFiredHaptic = false
-                                        coroutineScope.launch {
-                                            if (dragOffset.value < -dismissThresholdPx ||
-                                                (velocity < -velocityThresholdPxPerSec && dragOffset.value < -(16f * density.density))
-                                            ) {
-                                                haptics.sheetDetent()
-                                                dragOffset.animateTo(
-                                                    targetValue = -screenHeightPx,
-                                                    animationSpec = spring(dampingRatio = 0.88f, stiffness = 480f),
-                                                    initialVelocity = velocity.coerceIn(-5000f * density.density, -600f * density.density),
-                                                )
-                                                onDismiss()
-                                            } else {
-                                                dragOffset.animateTo(
-                                                    targetValue = 0f,
-                                                    animationSpec = spring(
-                                                        dampingRatio = 0.82f,
-                                                        stiffness = 460f,
-                                                    ),
-                                                )
-                                            }
-                                        }
-                                    },
-                                ),
+                                // Dragging is handled by the panel-wide gesture above (this handle
+                                // sits in its bottom zone). A second drag owner here made both move
+                                // the panel and race on release: dismiss vs spring back.
+                                .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(

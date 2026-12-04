@@ -352,8 +352,14 @@ class ShadeViewModel(
     }
 
     fun toggleTile(tile: TileDefinition) {
-        viewModelScope.launch { tileToggler.toggle(tile) }
+        viewModelScope.launch {
+            if (tileToggler.toggle(tile)) _dismissRequests.tryEmit(Unit)
+        }
     }
+
+    private val _dismissRequests = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    /** Something opened another screen (a settings page, say): the shade should close. */
+    val dismissRequests: kotlinx.coroutines.flow.SharedFlow<Unit> = _dismissRequests
 
     fun moveTile(fromIndex: Int, toIndex: Int) {
         val currentTiles = _state.value.tiles.toMutableList()

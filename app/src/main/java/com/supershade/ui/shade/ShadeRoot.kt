@@ -105,6 +105,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -449,17 +450,18 @@ fun ShadeRoot(
                     val isCombined = isTogether ||
                                      state.splitGestureMode == SplitGestureMode.ALWAYS_NOTIFICATIONS ||
                                      state.splitGestureMode == SplitGestureMode.ALWAYS_QUICK_SETTINGS
+                    // The gesture reads these through State so a notification arriving or the
+                    // panel changing mid-drag doesn't restart pointerInput and drop the drag.
+                    val gestureHasNotifications = rememberUpdatedState(state.visibleNotifications.isNotEmpty())
+                    val gestureTogether = rememberUpdatedState(isTogether)
+                    val gestureQsExpanded = rememberUpdatedState(isQsExpanded)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
-                            .graphicsLayer {
-                                scaleX = panelScale
-                                scaleY = panelScale
-                                transformOrigin = TransformOrigin(0.5f, 0f)
-                            }
-                            .background(glassBackdrop)
-                            .pointerInput(isQsExpanded, isEditingTiles, isTogether, state.activePanel, state.visibleNotifications.size) {
+                            // Measured on the stationary layer, before offset and scale: if the
+                            // panel's own movement were in the touch coordinates, every move would
+                            // feed back into the next delta, making the panel lag, jitter and snap.
+                            .pointerInput(isEditingTiles) {
                                 if (isEditingTiles) return@pointerInput
                                 val px = this.density
                                 val edgeZonePx = (28f * px).toInt()
@@ -486,12 +488,12 @@ fun ShadeRoot(
                                     var target = dragOffset.value
 
                                     val isTouchInHomeBarZone = down.position.y >= (size.height - bottomHomeZonePx)
-                                    val hasNotifications = state.visibleNotifications.isNotEmpty()
+                                    val hasNotifications = gestureHasNotifications.value
                                     // Touch is over scrollable feed only if outside top header and bottom home bar zone
                                     val isTouchOverScrollableFeed = !isTouchInHomeBarZone &&
                                                                     down.position.y >= headerZonePx &&
                                                                     down.position.y <= (size.height - bottomHomeZonePx) &&
-                                                                    (hasNotifications || (isTogether && !isQsExpanded))
+                                                                    (hasNotifications || (gestureTogether.value && !gestureQsExpanded.value))
 
                                     while (true) {
                                         val event = awaitPointerEvent()
@@ -514,7 +516,7 @@ fun ShadeRoot(
                                             change.consume()
                                             consumed = true
                                             haptics.sheetDetent()
-                                            if (isTogether && isQsExpanded) {
+                                            if (gestureTogether.value && gestureQsExpanded.value) {
                                                 coroutineScope.launch { viewModel.setQsExpanded(false) }
                                             } else {
                                                 coroutineScope.launch {
@@ -568,7 +570,7 @@ fun ShadeRoot(
                                                 if (isFlingUp || isPulledPastThreshold) {
                                                     consumed = true
                                                     change.consume()
-                                                    if (!isTouchInHomeBarZone && isTogether && isQsExpanded && velocity > -1600f * px && target > -screenHeightPx * 0.35f) {
+                                                    if (!isTouchInHomeBarZone && gestureTogether.value && gestureQsExpanded.value && velocity > -1600f * px && target > -screenHeightPx * 0.35f) {
                                                         haptics.sheetDetent()
                                                         coroutineScope.launch {
                                                             viewModel.setQsExpanded(false)
@@ -608,7 +610,14 @@ fun ShadeRoot(
                                         }
                                     }
                                 }
-                            },
+                            }
+                            .offset { IntOffset(0, dragOffset.value.roundToInt()) }
+                            .graphicsLayer {
+                                scaleX = panelScale
+                                scaleY = panelScale
+                                transformOrigin = TransformOrigin(0.5f, 0f)
+                            }
+                            .background(glassBackdrop),
                     )
  {
                         if (backdropTheme == BackdropTheme.LIQUID_GLASS) {

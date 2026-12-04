@@ -1,6 +1,8 @@
 package com.supershade.ui.shade
 
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -9,6 +11,14 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -92,6 +102,7 @@ fun FluidSwipeToDismiss(
     val haptics: SuperHaptics = LocalSuperHaptics.current ?: remember(context) { SuperHaptics(context) }
     val density = LocalDensity.current
     val flingVelocityPx = with(density) { 900.dp.toPx() }
+    val minExitSpeedPx = with(density) { 2400.dp.toPx() }
     val currentOnDismissed by rememberUpdatedState(onDismissed)
     val allowStart by rememberUpdatedState(enableStartToEnd)
     val allowEnd by rememberUpdatedState(enableEndToStart)
@@ -132,11 +143,13 @@ fun FluidSwipeToDismiss(
                     state.settleJob = state.scope.launch {
                         if (commit) {
                             haptics.notificationDismissCommit()
-                            state.animateOffsetTo(
-                                dir * state.widthPx * 1.2f,
-                                spring(Spring.DampingRatioNoBouncy, 420f),
-                                velocity,
-                            )
+                            // Glide off at (at least) the finger's speed and dismiss the moment the
+                            // card is gone: no settle tail, so the list closes up right away.
+                            val target = dir * state.widthPx * 1.05f
+                            val remaining = abs(target - state.offset)
+                            val speed = maxOf(abs(velocity), minExitSpeedPx)
+                            val durationMs = (remaining / speed * 1000f).toInt().coerceIn(70, 180)
+                            state.animateOffsetTo(target, tween(durationMs, easing = LinearOutSlowInEasing))
                             currentOnDismissed(dir > 0f)
                             // If the item survives (e.g. dismissal rejected), glide back.
                             state.animateOffsetTo(0f, spring(0.8f, 300f))
@@ -154,5 +167,34 @@ fun FluidSwipeToDismiss(
                 rotationZ = (state.offset / state.widthPx) * 3.5f
             },
         ) { content() }
+    }
+}
+
+/**
+ * Quiet swipe hint: the label sits in a faint, semi-opaque pill with a hairline border,
+ * fading in with the swipe and firming up a little once a release would dismiss.
+ */
+@Composable
+fun BoxScope.SwipeDismissHint(state: FluidSwipeState, label: String) {
+    if (state.isAtRest) return
+    val past = abs(state.offsetPx) > state.thresholdPx
+    val reveal = (state.progress / 0.35f).coerceIn(0f, 1f)
+    val strength by animateFloatAsState(if (past) 1f else 0.6f, spring(stiffness = Spring.StiffnessMediumLow), label = "hint")
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = onSurface.copy(alpha = 0.07f * strength),
+        border = BorderStroke(0.5.dp, onSurface.copy(alpha = 0.16f * strength)),
+        modifier = Modifier
+            .align(if (state.offsetPx > 0f) Alignment.CenterStart else Alignment.CenterEnd)
+            .padding(horizontal = 18.dp)
+            .graphicsLayer { alpha = reveal },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = onSurface.copy(alpha = 0.55f + 0.3f * strength),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+        )
     }
 }

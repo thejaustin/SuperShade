@@ -57,6 +57,12 @@ import com.supershade.settings.HapticStrength
 import com.supershade.settings.PopupStyle
 import com.supershade.settings.ShadeSettings
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.supershade.integration.OhoBridge
+import androidx.compose.runtime.produceState
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
 import org.koin.compose.koinInject
 
 /** Pages of the settings hub. The home page lists the rest. */
@@ -356,19 +362,25 @@ private fun PopupSwatch(style: PopupStyle) {
 }
 
 /**
- * Good Lock One Hand Operation+. With the switch on, SuperShade rewrites OHO+'s
- * "Notification panel" / "Quick panel" gestures to its own shortcuts while it is running and
- * puts them back when it is turned off (see [com.supershade.integration.OhoBridge]).
+ * Good Lock One Hand Operation+. A single toggle sends OHO+'s Notification panel / Quick panel
+ * gestures to SuperShade; below it, each gesture on each handle can be set individually.
+ * Everything goes back to OHO+'s own actions when SuperShade is turned off
+ * (see [com.supershade.integration.OhoBridge]).
  */
 @Composable
 internal fun OneHandOperationCard() {
     val context = LocalContext.current
     val settings: ShadeSettings = koinInject()
-    val oho: com.supershade.integration.OhoBridge = koinInject()
+    val oho: OhoBridge = koinInject()
     if (!remember { oho.isInstalled }) return
     val scope = rememberCoroutineScope()
-    val auto by settings.ohoAutoLink.collectAsState(initial = true)
+    val replacePanels by settings.ohoAutoLink.collectAsState(initial = true)
     val status by oho.state.collectAsState()
+    val choices by oho.choices.collectAsState()
+    // Re-read after every sync so the list shows what OHO+ actually holds.
+    val handles by produceState(initialValue = emptyList<OhoBridge.Handle>(), status, choices) {
+        value = withContext(Dispatchers.IO) { oho.readHandles() }
+    }
 
     SettingsCard(
         title = "One Hand Operation+",
@@ -381,37 +393,105 @@ internal fun OneHandOperationCard() {
         ) {
             Icon(Icons.Default.PanTool, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Use SuperShade for panel gestures", style = MaterialTheme.typography.bodyMedium)
+                Text("Replace panel gestures", style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    "Gestures set to Notification panel or Quick panel open SuperShade while it's on, " +
-                        "and go back to the system panel when you turn SuperShade off.",
+                    "Gestures set to Notification panel or Quick panel open SuperShade instead. " +
+                        "Turning SuperShade off puts them back.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = auto, onCheckedChange = { v -> scope.launch { settings.setOhoAutoLink(v) } })
+            Switch(checked = replacePanels, onCheckedChange = { v -> scope.launch { settings.setOhoAutoLink(v) } })
         }
+
         val line = when (val st = status) {
-            is com.supershade.integration.OhoBridge.Status.Linked ->
-                if (st.count == 1) "1 gesture opens SuperShade." else "${st.count} gestures open SuperShade."
-            is com.supershade.integration.OhoBridge.Status.NothingToLink -> st.reason + "."
-            com.supershade.integration.OhoBridge.Status.NoPermission ->
-                "Needs Shizuku once, to let SuperShade change One Hand Operation+ settings."
-            is com.supershade.integration.OhoBridge.Status.Failed -> "Couldn't update One Hand Operation+: ${st.message}"
+            is OhoBridge.Status.Linked -> when (st.count) {
+                0 -> "No gesture opens SuperShade yet."
+                1 -> "1 gesture opens SuperShade."
+                else -> "${st.count} gestures open SuperShade."
+            }
+            OhoBridge.Status.NoPermission -> "Needs Shizuku once, to let SuperShade change One Hand Operation+ settings."
+            is OhoBridge.Status.Failed -> "Couldn't update One Hand Operation+: ${st.message}"
             else -> null
         }
-        if (auto && line != null) {
+        if (line != null) {
             Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
         }
-        Text(
-            "You can also pick it by hand: set a gesture's action to App, then choose " +
-                "SuperShade Notifications or SuperShade Quick Settings.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+
+        val active = handles.filter { it.enabled }
+        if (active.isNotEmpty()) {
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
+            Text("Per gesture", style = MaterialTheme.typography.labelLarge)
+            active.forEach { handle ->
+                Text(
+                    handle.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                handle.gestures.forEach { g -> OhoGestureRow(g) { oho.setChoice(g.slotKey, it) } }
+            }
+            val off = handles.count { !it.enabled }
+            if (off > 0) {
+                Text(
+                    "$off handle${if (off == 1) " is" else "s are"} turned off in One Hand Operation+.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
         TextButton(onClick = {
-            val launch = context.packageManager.getLaunchIntentForPackage(com.supershade.integration.OhoBridge.PACKAGE)
+            val launch = context.packageManager.getLaunchIntentForPackage(OhoBridge.PACKAGE)
             if (launch != null) context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }) { Text("Open One Hand Operation+") }
+    }
+}
+
+@Composable
+private fun OhoGestureRow(g: OhoBridge.Gesture, onChoose: (OhoBridge.Choice) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    val now = when (g.opens) {
+        OhoBridge.Choice.NOTIFICATIONS -> "SuperShade notifications"
+        OhoBridge.Choice.QUICK_SETTINGS -> "SuperShade quick settings"
+        else -> OhoBridge.describe(g.ohoAction)
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(g.kind.label, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (g.opens != null) "$now (OHO+: ${OhoBridge.describe(g.ohoAction)})" else now,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (g.opens != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Box {
+            TextButton(onClick = { menu = true }) {
+                Text(
+                    when (g.choice) {
+                        OhoBridge.Choice.AUTO -> "Auto"
+                        OhoBridge.Choice.NOTIFICATIONS -> "Notifications"
+                        OhoBridge.Choice.QUICK_SETTINGS -> "Quick settings"
+                        OhoBridge.Choice.KEEP -> "OHO+ action"
+                    },
+                )
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                listOf(
+                    OhoBridge.Choice.AUTO to "Auto (follow the toggle)",
+                    OhoBridge.Choice.NOTIFICATIONS to "SuperShade notifications",
+                    OhoBridge.Choice.QUICK_SETTINGS to "SuperShade quick settings",
+                    OhoBridge.Choice.KEEP to "Keep OHO+ action",
+                ).forEach { (choice, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label) },
+                        onClick = { menu = false; onChoose(choice) },
+                    )
+                }
+            }
+        }
     }
 }

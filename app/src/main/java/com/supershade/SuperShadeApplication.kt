@@ -9,7 +9,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.koin.android.ext.koin.androidContext
@@ -32,12 +31,11 @@ class SuperShadeApplication : Application() {
             .onEach { SuperHaptics.strength = it.scale }
             .launchIn(appScope)
 
-        // While SuperShade is on, One Hand Operation+ panel gestures open it instead of the
-        // system panel; turning it off (or the option) puts OHO+ back the way it was.
+        // While SuperShade is on, One Hand Operation+ gestures open it (panel gestures via the
+        // toggle, any gesture via its own choice); turning SuperShade off puts OHO+ back.
         val oho: OhoBridge = org.koin.java.KoinJavaComponent.get(OhoBridge::class.java)
-        combine(settings.isActive, settings.ohoAutoLink) { active, auto -> active && auto }
-            .distinctUntilChanged()
-            .onEach { link -> if (link) oho.link() else oho.restore() }
+        combine(settings.isActive, settings.ohoAutoLink, oho.choices) { active, replace, _ -> active to replace }
+            .onEach { (active, replace) -> oho.sync(active, replace) }
             .launchIn(appScope)
     }
 

@@ -38,6 +38,7 @@ data class SnoozeRecord(
 
 class NotificationRepository(
     val adaptiveLoop: AdaptivePriorityLoop? = null,
+    private val vault: com.supershade.domain.notification.vault.NotificationVault? = null,
 ) {
 
     companion object {
@@ -119,6 +120,47 @@ class NotificationRepository(
     // key → timestamp when snooze expires; in-memory only, reset on service restart
     private val snoozedUntil = mutableMapOf<String, Long>()
 
+    /** Keys saved as live in the Vault this boot, until the listener replay confirms them. */
+    @Volatile private var vaultLiveKeys: Set<String> = emptySet()
+
+    /**
+     * Fills the shade from the Vault: pins, history, and (after a restart) the saved copies of
+     * notifications Android dropped. Call once at startup, off the main thread.
+     */
+    fun restoreFromVault() {
+        val snap = vault?.load() ?: return
+        vaultLiveKeys = snap.liveKeys
+        _pinnedKeys.update { it + snap.pinnedKeys }
+        if (snap.history.isNotEmpty()) {
+            _dismissedHistory.update { current -> (current + snap.history).distinctBy { it.key }.take(60) }
+        }
+        if (snap.restored.isNotEmpty()) {
+            _notifications.update { current ->
+                val fresh = snap.restored.filter { r -> current.none { it.key == r.key || it.sameContentAs(r) } }
+                sortNotifications(current + fresh)
+            }
+        }
+    }
+
+    /** The listener replayed what is live: forget Vault rows removed while SuperShade wasn't running. */
+    fun onListenerReplayed(activeKeys: Set<String>) {
+        val saved = vaultLiveKeys
+        vaultLiveKeys = emptySet()
+        vault?.pruneLive(activeKeys, saved)
+    }
+
+    private fun ShadeNotification.sameContentAs(other: ShadeNotification) =
+        packageName == other.packageName && title == other.title && text == other.text
+
+    /** Kept through a restart: things the user would still want to see. */
+    private fun ShadeNotification.isVaultable() =
+        isClearable && !isOngoing && !isGroupSummary && packageName != "com.supershade" &&
+            !packageName.startsWith("com.supershade.")
+
+    fun saveHistoryToVault() {
+        vault?.saveHistory(_dismissedHistory.value)
+    }
+
     private fun sortNotifications(list: List<ShadeNotification>): List<ShadeNotification> {
         val pinned = _pinnedKeys.value
         return list.sortedWith(
@@ -133,6 +175,7 @@ class NotificationRepository(
             if (key in current) current - key else current + key
         }
         _notifications.update { sortNotifications(it) }
+        vault?.setPinned(key, willPin)
         val note = _notifications.value.find { it.key == key }
         if (note != null) {
             adaptiveLoop?.recordInteraction(
@@ -233,8 +276,14 @@ class NotificationRepository(
         // Capture whether this key is genuinely new BEFORE updating the list.
         val isNew = _notifications.value.none { it.key == shade.key }
 
+        if (shade.isVaultable()) vault?.save(shade, pinned = shade.key in _pinnedKeys.value)
+
         _notifications.update { current ->
-            val without = current.filter { it.key != shade.key }
+            // The live notification replaces its restored copy, matched by key or content
+            // (some apps repost after a restart under a new id).
+            val without = current.filter {
+                it.key != shade.key && !(it.isRestored && it.sameContentAs(shade))
+            }
             // If this is a group summary and we already have child notifications for
             // this group, omit the summary — children carry all the visible content.
             if (shade.isGroupSummary && without.any {
@@ -261,6 +310,19 @@ class NotificationRepository(
             _voiceRecorderNotification.value = null
         }
         val removed = _notifications.value.find { it.key == key }
+        // An app withdrawing a pinned notification (read elsewhere, say) doesn't take it away:
+        // it stays as a restored copy until the user dismisses it.
+        val appWithdrew = reason == android.service.notification.NotificationListenerService.REASON_APP_CANCEL ||
+            reason == android.service.notification.NotificationListenerService.REASON_APP_CANCEL_ALL ||
+            reason == android.service.notification.NotificationListenerService.REASON_GROUP_SUMMARY_CANCELED
+        if (removed != null && !removed.isRestored && appWithdrew && key in _pinnedKeys.value && removed.isVaultable()) {
+            vault?.markRestored(key)
+            _notifications.update { current ->
+                current.map { if (it.key == key) it.copy(isRestored = true, actions = emptyList(), contentIntent = null) else it }
+            }
+            return
+        }
+        vault?.delete(key)
         if (removed != null && removed.packageName != "com.supershade") {
             val record = DismissedNotificationRecord(
                 key = removed.key,
@@ -333,6 +395,7 @@ class NotificationRepository(
             dismissible.forEach { note -> canceller?.invoke(note.key) }
         }
         _notifications.update { current -> current.filter { !it.isClearable || it.key in pinned } }
+        vault?.deleteAllExcept(pinned)
     }
 
     fun recordLaunch(note: ShadeNotification) {

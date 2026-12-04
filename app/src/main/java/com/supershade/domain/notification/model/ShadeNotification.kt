@@ -30,6 +30,8 @@ data class ShadeNotification(
     val isOngoing: Boolean = false,
     val otpCode: String? = null,
     val isVipAlert: Boolean = false,
+    /** A saved copy from the Vault: the system notification is gone (restart, or withdrawn while pinned). */
+    val isRestored: Boolean = false,
 )
 
 data class NotificationAction(

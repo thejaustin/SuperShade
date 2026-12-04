@@ -9,6 +9,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import org.koin.android.ext.koin.androidContext
@@ -36,6 +38,16 @@ class SuperShadeApplication : Application() {
         val oho: OhoBridge = org.koin.java.KoinJavaComponent.get(OhoBridge::class.java)
         combine(settings.isActive, settings.ohoAutoLink, oho.choices) { active, replace, _ -> active to replace }
             .onEach { (active, replace) -> oho.sync(active, replace) }
+            .launchIn(appScope)
+
+        // Dismissed history lives in the Vault too, so it survives a restart.
+        val repo: com.supershade.domain.notification.NotificationRepository =
+            org.koin.java.KoinJavaComponent.get(com.supershade.domain.notification.NotificationRepository::class.java)
+        @OptIn(kotlinx.coroutines.FlowPreview::class)
+        repo.dismissedHistory
+            .drop(1)
+            .debounce(1_000L)
+            .onEach { repo.saveHistoryToVault() }
             .launchIn(appScope)
     }
 

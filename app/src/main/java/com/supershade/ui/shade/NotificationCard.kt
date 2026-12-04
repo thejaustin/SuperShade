@@ -420,7 +420,8 @@ fun NotificationCard(
                                     )
                                 }
                                 Text(
-                                    text = if (shadeTheme is ShadeTheme.Cyberpunk) "[TIME // $postTimeLabel]" else postTimeLabel,
+                                    text = (if (shadeTheme is ShadeTheme.Cyberpunk) "[TIME // $postTimeLabel]" else postTimeLabel) +
+                                        if (notification.isRestored) " · Restored" else "",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = if (shadeTheme is ShadeTheme.Cyberpunk) FontFamily.Monospace else FontFamily.Default,
                                         fontSize = if (compact) 10.sp else 11.sp,

@@ -123,6 +123,11 @@ import com.supershade.ui.theme.PixelShadeTheme
 import com.supershade.ui.theme.PureMaterialShadeTheme
 import com.supershade.ui.theme.ShadeTheme
 import com.supershade.viewmodel.ShadeViewModel
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.DisposableEffect
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -201,6 +206,11 @@ fun ShadeRoot(
 
     val coroutineScope = rememberCoroutineScope()
     val dragOffset = remember { Animatable(0f) }
+    val statusBarPx = WindowInsets.statusBars.getTop(androidx.compose.ui.platform.LocalDensity.current).toFloat()
+    val belowStatusBarShape = remember(statusBarPx) {
+        GenericShape { size, _ -> addRect(Rect(0f, statusBarPx, size.width, size.height)) }
+    }
+    val blurAvailable = rememberCrossWindowBlurEnabled()
     val horizontalPanOffset = remember { Animatable(0f) }
     val density = LocalDensity.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
@@ -398,7 +408,11 @@ fun ShadeRoot(
             Box(modifier = Modifier.fillMaxSize()) {
                 // Dimmer scrim — tapping it dismisses the shade.
                 // In AOSP/OneUI, scrim smoothly fades out in real time as the shade is pulled up.
-                val opacity = state.backdropOpacity.coerceIn(0.20f, 1.00f)
+                // The see-through looks rely on cross-window blur. Without it (power saving turns
+                // it off on Samsung, as do some GPUs), keep the shade solid enough to read over text.
+                val opacity = state.backdropOpacity.coerceIn(0.20f, 1.00f).let { o ->
+                    if (blurAvailable || o >= 0.99f) o else maxOf(o, 0.94f)
+                }
                 val baseScrimAlpha = when {
                     opacity >= 0.99f -> 0.70f
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> (opacity * 0.36f).coerceIn(0.12f, 0.45f)
@@ -430,6 +444,13 @@ fun ShadeRoot(
                 // Shade panel: expands down from the top, rounded bottom corners, frosted glass backdrop
                 AnimatedVisibility(
                     visible = state.isOpen,
+                    // While the panel sits above its resting spot (pushed up, or still sliding in),
+                    // hide whatever enters the status-bar band, so the shade's own clock and buttons
+                    // never overlap the system status bar.
+                    modifier = Modifier.graphicsLayer {
+                        clip = dragOffset.value < -0.5f
+                        shape = belowStatusBarShape
+                    },
                     // Entry motion is driven by dragOffset (finger or spring), not by this transition.
                     enter = EnterTransition.None,
                     exit  = slideOutVertically(spring(dampingRatio = 0.85f, stiffness = 460f)) { -it } + fadeOut(tween(160)),
@@ -1428,4 +1449,19 @@ fun ShadeRoot(
             )
         }
     }
+}
+
+/** Whether the system currently draws cross-window blur (off in power saving on some devices). */
+@Composable
+private fun rememberCrossWindowBlurEnabled(): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+    val context = LocalContext.current
+    val wm = remember(context) { context.getSystemService(android.view.WindowManager::class.java) }
+    var enabled by remember { mutableStateOf(wm?.isCrossWindowBlurEnabled ?: false) }
+    DisposableEffect(wm) {
+        val listener = java.util.function.Consumer<Boolean> { enabled = it }
+        wm?.addCrossWindowBlurEnabledListener(listener)
+        onDispose { wm?.removeCrossWindowBlurEnabledListener(listener) }
+    }
+    return enabled
 }
